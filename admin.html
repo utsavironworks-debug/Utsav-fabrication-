@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Dashboard - UTSAV Admin</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/admin.css">
+</head>
+<body>
+  <div id="adminbar"></div>
+  <main class="wrap">
+    <h1>Dashboard</h1>
+    <p class="muted">Quick overview of your website.</p>
+    <div class="stats" id="stats"></div>
+    <div class="card">
+      <h2 style="margin-top:0">What do you want to do?</h2>
+      <div class="actions" style="margin-top:.6rem">
+        <a class="btn btn-primary" href="/admin-products.html">Add or edit products</a>
+        <a class="btn btn-dark" href="/admin-images.html">Change website photos</a>
+      </div>
+      <p class="muted" style="margin-top:.8rem">Orders, quotations and jobs are added in the next steps.</p>
+    </div>
+  </main>
+  <script type="module">
+    import { requireRole, supabase, el } from '/admin.js';
+    const me = await requireRole('dashboard');
+    if (me) {
+      const count = async (table, filter) => {
+        let q = supabase.from(table).select('*', { count: 'exact', head: true });
+        if (filter) q = q.eq(filter[0], filter[1]);
+        const { count: n, error } = await q;
+        return error ? '-' : n;
+      };
+      const items = [
+        ['Products', await count('products')],
+        ['Hidden products', await count('products', ['is_active', false])],
+        ['Pending orders', await count('orders', ['status', 'pending'])],
+        ['New quotations', await count('quotes', ['status', 'new'])],
+        ['Open vacancies', await count('jobs', ['status', 'open'])],
+        ['New applications', await count('applications', ['status', 'new'])],
+      ];
+      const box = document.getElementById('stats');
+      items.forEach(([label, n]) => {
+        const d = el('div', 'stat');
+        d.append(el('b', '', String(n)), el('span', '', label));
+        box.appendChild(d);
+      });
+    }
+  </script>
+</body>
+</html>

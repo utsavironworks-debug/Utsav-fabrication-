@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Products - UTSAV Admin</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/admin.css">
+</head>
+<body>
+  <div id="adminbar"></div>
+  <main class="wrap">
+    <div class="toolbar">
+      <h1>Products</h1>
+      <button class="btn btn-primary" id="addBtn" type="button">+ Add product</button>
+    </div>
+    <p id="msg" class="msg" role="status"></p>
+    <div id="list"><p class="muted">Loading...</p></div>
+
+    <form id="form" class="card" hidden>
+      <h2 id="formTitle" style="margin-top:0">Add product</h2>
+      <div class="grid2">
+        <div><label for="product_code">Product ID / code *</label><input id="product_code" name="product_code" type="text" maxlength="40" placeholder="e.g. UF-001"></div>
+        <div><label for="category">Category *</label><select id="category" name="category"></select></div>
+      </div>
+      <label for="name_en">Product name (English) *</label>
+      <input id="name_en" name="name_en" type="text" maxlength="150">
+      <label for="description_en">Description (English)</label>
+      <textarea id="description_en" name="description_en" maxlength="2000"></textarea>
+      <div class="grid2">
+        <div><label for="material">Material</label><input id="material" name="material" type="text" maxlength="150" placeholder="Only if you are sure"></div>
+        <div><label for="dimensions">Dimensions</label><input id="dimensions" name="dimensions" type="text" maxlength="150" placeholder="e.g. size options"></div>
+        <div><label for="finishing">Finishing options</label><input id="finishing" name="finishing" type="text" maxlength="150"></div>
+        <div><label for="stock_status">Availability</label>
+          <select id="stock_status" name="stock_status">
+            <option value="made_to_order">Made to order</option>
+            <option value="in_stock">In stock</option>
+            <option value="out_of_stock">Out of stock</option>
+          </select></div>
+        <div><label for="price_type">Pricing</label>
+          <select id="price_type" name="price_type">
+            <option value="quote">Price on request (quotation)</option>
+            <option value="fixed">Fixed price</option>
+          </select></div>
+        <div id="priceBox" hidden><label for="price">Price (Rs) *</label><input id="price" name="price" type="number" min="0" step="0.01" inputmode="decimal"></div>
+        <div><label for="min_order_qty">Minimum order quantity</label><input id="min_order_qty" name="min_order_qty" type="number" min="1" step="1" value="1" inputmode="numeric"></div>
+      </div>
+      <label class="check"><input id="is_customizable" name="is_customizable" type="checkbox"> Customization available</label>
+      <label class="check"><input id="is_active" name="is_active" type="checkbox" checked> Show on website</label>
+
+      <details>
+        <summary>Hindi and Gujarati text (optional, used in Step 8)</summary>
+        <label for="name_hi">Name (Hindi)</label><input id="name_hi" name="name_hi" type="text" maxlength="150">
+        <label for="description_hi">Description (Hindi)</label><textarea id="description_hi" name="description_hi" maxlength="2000"></textarea>
+        <label for="name_gu">Name (Gujarati)</label><input id="name_gu" name="name_gu" type="text" maxlength="150">
+        <label for="description_gu">Description (Gujarati)</label><textarea id="description_gu" name="description_gu" maxlength="2000"></textarea>
+      </details>
+
+      <div class="actions" style="margin-top:1.2rem">
+        <button class="btn btn-primary" type="submit" id="saveBtn">Save product</button>
+        <button class="btn btn-light" type="button" id="cancelBtn">Close</button>
+      </div>
+      <p id="formMsg" class="msg" role="status"></p>
+
+      <div id="photos" hidden>
+        <h2>Photos</h2>
+        <p class="muted">The first photo is the main photo. Photos are made smaller automatically.</p>
+        <div id="thumbs" class="thumbs"></div>
+        <label for="photoFiles">Add photos</label>
+        <input id="photoFiles" class="file" type="file" accept="image/*" multiple>
+        <p id="photoMsg" class="msg" role="status"></p>
+      </div>
+    </form>
+  </main>
+
+  <script type="module">
+    import { requireRole, supabase, publicUrl, el, say, optimizeImage } from '/admin.js';
+
+    const me = await requireRole('products');
+    if (me) main();
+
+    function main() {
+      const $ = (id) => document.getElementById(id);
+      const form = $('form');
+      const msg = $('msg'), formMsg = $('formMsg'), photoMsg = $('photoMsg');
+      let categories = [];
+      let editingId = null;
+      let images = [];
+
+      const money = (p) => p.price_type === 'fixed' && p.price != null ? 'Rs ' + Number(p.price).toLocaleString('en-IN') : 'Price on request';
+      const catName = (slug) => (categories.find((c) => c.slug === slug) || {}).name_en || slug;
+      const val = (id) => { const v = $(id).value.trim(); return v === '' ? null : v; };
+
+      async function loadCategories() {
+        const { data } = await supabase.from('categories').select('slug,name_en').order('sort_order');
+        categories = data || [];
+        $('category').replaceChildren(...categories.map((c) => {
+          const o = el('option', '', c.name_en); o.value = c.slug; return o;
+        }));
+      }
+
+      async function loadList() {
+        const list = $('list');
+        const { data, error } = await supabase.from('products')
+          .select('id,product_code,name_en,category,price_type,price,is_active')
+          .order('created_at', { ascending: false });
+        if (error) { list.replaceChildren(el('p', 'msg err', 'Could not load products.')); return; }
+        if (!data.length) { list.replaceChildren(el('p', 'muted', 'No products yet. Tap "+ Add product".')); return; }
+        list.replaceChildren(...data.map((p) => {
+          const card = el('div', 'card');
+          const row = el('div', 'row');
+          const info = el('div');
+          const title = el('strong', '', p.name_en);
+          title.append(el('span', 'tag' + (p.is_active ? '' : ' off'), p.is_active ? 'Visible' : 'Hidden'));
+          info.append(title, el('small', '', p.product_code + ' | ' + catName(p.category) + ' | ' + money(p)));
+          const actions = el('div', 'actions');
+          const edit = el('button', 'btn btn-dark btn-small', 'Edit'); edit.type = 'button';
+          edit.addEventListener('click', () => openForm(p.id));
+          const toggle = el('button', 'btn btn-light btn-small', p.is_active ? 'Hide' : 'Show'); toggle.type = 'button';
+          toggle.addEventListener('click', async () => {
+            const { error: e } = await supabase.from('products').update({ is_active: !p.is_active }).eq('id', p.id);
+            if (e) say(msg, 'Could not change visibility.', 'err'); else loadList();
+          });
+          const del = el('button', 'btn btn-danger btn-small', 'Delete'); del.type = 'button';
+          del.addEventListener('click', () => deleteProduct(p));
+          actions.append(edit, toggle, del);
+          row.append(info, actions);
+          card.append(row);
+          return card;
+        }));
+      }
+
+      async function deleteProduct(p) {
+        if (!confirm('Delete "' + p.name_en + '" and its photos? This cannot be undone.\n(Tip: use Hide to keep it but remove it from the website.)')) return;
+        const { data: imgs } = await supabase.from('product_images').select('image_path').eq('product_id', p.id);
+        if (imgs && imgs.length) await supabase.storage.from('product-images').remove(imgs.map((i) => i.image_path));
+        const { error } = await supabase.from('products').delete().eq('id', p.id);
+        if (error) { say(msg, 'Could not delete the product.', 'err'); return; }
+        say(msg, 'Product deleted.', 'ok');
+        if (editingId === p.id) closeForm();
+        loadList();
+      }
+
+      function syncPriceBox() {
+        $('priceBox').hidden = $('price_type').value !== 'fixed';
+      }
+      $('price_type').addEventListener('change', syncPriceBox);
+
+      async function openForm(id) {
+        form.reset();
+        say(formMsg, ''); say(photoMsg, ''); say(msg, '');
+        editingId = id || null;
+        images = [];
+        $('is_active').checked = true;
+        $('min_order_qty').value = 1;
+        $('formTitle').textContent = id ? 'Edit product' : 'Add product';
+        if (id) {
+          const { data: p, error } = await supabase.from('products')
+            .select('*, product_images(id,image_path,sort_order)').eq('id', id).maybeSingle();
+          if (error || !p) { say(msg, 'Could not open this product.', 'err'); return; }
+          ['product_code', 'category', 'name_en', 'description_en', 'material', 'dimensions', 'finishing',
+           'stock_status', 'price_type', 'min_order_qty', 'name_hi', 'description_hi', 'name_gu', 'description_gu']
+            .forEach((k) => { $(k).value = p[k] == null ? '' : p[k]; });
+          $('price').value = p.price == null ? '' : p.price;
+          $('is_customizable').checked = !!p.is_customizable;
+          $('is_active').checked = !!p.is_active;
+          images = (p.product_images || []).slice().sort((a, b) => a.sort_order - b.sort_order);
+        }
+        syncPriceBox();
+        $('photos').hidden = !editingId;
+        drawThumbs();
+        form.hidden = false;
+        form.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+
+      function closeForm() { form.hidden = true; editingId = null; }
+
+      $('addBtn').addEventListener('click', () => openForm(null));
+      $('cancelBtn').addEventListener('click', closeForm);
+
+      form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        say(formMsg, '');
+        const code = val('product_code'), name = val('name_en');
+        if (!code) return say(formMsg, 'Please enter a product ID / code.', 'err');
+        if (!name) return say(formMsg, 'Please enter the product name.', 'err');
+        const type = $('price_type').value;
+        let price = null;
+        if (type === 'fixed') {
+          price = parseFloat($('price').value);
+          if (!isFinite(price) || price < 0) return say(formMsg, 'Please enter a valid price, or choose "Price on request".', 'err');
+        }
+        const qty = parseInt($('min_order_qty').value, 10);
+        if (!isFinite(qty) || qty < 1) return say(formMsg, 'Minimum order quantity must be 1 or more.', 'err');
+
+        const payload = {
+          product_code: code, category: $('category').value, name_en: name,
+          description_en: val('description_en'), material: val('material'), dimensions: val('dimensions'),
+          finishing: val('finishing'), stock_status: $('stock_status').value,
+          price_type: type, price, min_order_qty: qty,
+          is_customizable: $('is_customizable').checked, is_active: $('is_active').checked,
+          name_hi: val('name_hi'), description_hi: val('description_hi'),
+          name_gu: val('name_gu'), description_gu: val('description_gu'),
+        };
+        $('saveBtn').disabled = true;
+        let error, newId = null;
+        if (editingId) {
+          ({ error } = await supabase.from('products').update(payload).eq('id', editingId));
+        } else {
+          const res = await supabase.from('products').insert(payload).select('id').single();
+          error = res.error; newId = res.data && res.data.id;
+        }
+        $('saveBtn').disabled = false;
+        if (error) {
+          say(formMsg, error.code === '23505' ? 'This product ID is already used. Please use a different one.'
+                                              : 'Could not save the product. Please try again.', 'err');
+          return;
+        }
+        if (newId) {
+          editingId = newId;
+          $('formTitle').textContent = 'Edit product';
+          $('photos').hidden = false;
+          say(formMsg, 'Product saved. Now add photos below.', 'ok');
+        } else {
+          say(formMsg, 'Product saved.', 'ok');
+        }
+        loadList();
+      });
+
+      /* ---------- photos ---------- */
+      function drawThumbs() {
+        const box = $('thumbs');
+        box.replaceChildren(...images.map((im, i) => {
+          const t = el('div', 'thumb');
+          const img = document.createElement('img');
+          img.src = publicUrl('product-images', im.image_path);
+          img.alt = 'Product photo ' + (i + 1);
+          const actions = el('div', 'actions');
+          if (i > 0) {
+            const main = el('button', 'btn btn-light btn-small', 'Make main'); main.type = 'button';
+            main.addEventListener('click', () => makeMain(i));
+            actions.append(main);
+          } else {
+            actions.append(el('small', 'muted', 'Main photo'));
+          }
+          const rm = el('button', 'btn btn-danger btn-small', 'Remove'); rm.type = 'button';
+          rm.addEventListener('click', () => removePhoto(im));
+          actions.append(rm);
+          t.append(img, actions);
+          return t;
+        }));
+      }
+
+      async function makeMain(index) {
+        const reordered = [images[index], ...images.filter((_, i) => i !== index)];
+        for (let i = 0; i < reordered.length; i++) {
+          const { error } = await supabase.from('product_images').update({ sort_order: i }).eq('id', reordered[i].id);
+          if (error) return say(photoMsg, 'Could not change the main photo.', 'err');
+        }
+        images = reordered.map((im, i) => ({ ...im, sort_order: i }));
+        drawThumbs();
+      }
+
+      async function removePhoto(im) {
+        if (!confirm('Remove this photo?')) return;
+        await supabase.storage.from('product-images').remove([im.image_path]);
+        const { error } = await supabase.from('product_images').delete().eq('id', im.id);
+        if (error) return say(photoMsg, 'Could not remove the photo.', 'err');
+        images = images.filter((x) => x.id !== im.id);
+        drawThumbs();
+        say(photoMsg, 'Photo removed.', 'ok');
+      }
+
+      $('photoFiles').addEventListener('change', async (e) => {
+        const files = Array.from(e.target.files);
+        if (!files.length || !editingId) return;
+        const input = e.target;
+        input.disabled = true;
+        let done = 0;
+        for (const file of files) {
+          say(photoMsg, 'Uploading photo ' + (done + 1) + ' of ' + files.length + '...');
+          try {
+            const { blob, ext, type } = await optimizeImage(file, 1600);
+            const path = editingId + '/' + Date.now() + '-' + Math.random().toString(36).slice(2, 8) + '.' + ext;
+            const up = await supabase.storage.from('product-images').upload(path, blob, { contentType: type, cacheControl: '31536000' });
+            if (up.error) throw new Error('Upload failed. Please try again.');
+            const order = images.length;
+            const ins = await supabase.from('product_images')
+              .insert({ product_id: editingId, image_path: path, sort_order: order }).select('id,image_path,sort_order').single();
+            if (ins.error) throw new Error('Could not save the photo.');
+            images.push(ins.data);
+            drawThumbs();
+            done++;
+          } catch (err) {
+            say(photoMsg, err.message, 'err');
+            input.disabled = false; input.value = '';
+            return;
+          }
+        }
+        input.disabled = false; input.value = '';
+        say(photoMsg, done + (done === 1 ? ' photo uploaded.' : ' photos uploaded.'), 'ok');
+      });
+
+      loadCategories().then(loadList);
+    }
+  </script>
+</body>
+</html>

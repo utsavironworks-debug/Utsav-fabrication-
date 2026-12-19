@@ -29,7 +29,7 @@
 <body>
   <header class="site-header">
     <div class="container header-inner">
-      <a class="logo" href="/index.html">UTSAV <span>FABRICATION</span></a>
+      <a class="logo" href="/index.html" data-slot="company_logo" data-alt="UTSAV FABRICATION">UTSAV <span>FABRICATION</span></a>
       <button class="menu-btn" id="menuBtn" aria-label="Menu" aria-expanded="false">&#9776;</button>
       <nav class="nav" id="nav">
         <a href="/index.html" class="active">Home</a>
@@ -43,6 +43,7 @@
 
   <main>
     <section class="hero">
+      <div class="hero-bg" data-slot="home_hero" data-alt=""></div>
       <div class="container">
         <p class="eyebrow">Metal Fabrication | Unjha, Gujarat</p>
         <h1>MANUFACTURING TODAY. BUILDING TOMORROW.</h1>
@@ -60,19 +61,19 @@
         <div class="bar"></div>
         <div class="grid">
           <a class="card" href="/products.html?category=ms-doors-gates">
-            <div class="photo">Photo coming soon</div>
+            <div class="photo" data-slot="cat_ms_doors_gates" data-alt="">Photo coming soon</div>
             <div class="card-body"><h3>MS Doors and Gates</h3><p class="price">View products &rarr;</p></div>
           </a>
           <a class="card" href="/products.html?category=gi-door-frames">
-            <div class="photo">Photo coming soon</div>
+            <div class="photo" data-slot="cat_gi_door_frames" data-alt="">Photo coming soon</div>
             <div class="card-body"><h3>GI Door Frames</h3><p class="price">View products &rarr;</p></div>
           </a>
           <a class="card" href="/products.html?category=ms-furniture">
-            <div class="photo">Photo coming soon</div>
+            <div class="photo" data-slot="cat_ms_furniture" data-alt="">Photo coming soon</div>
             <div class="card-body"><h3>MS Furniture</h3><p class="price">View products &rarr;</p></div>
           </a>
           <a class="card" href="/products.html?category=custom">
-            <div class="photo">Photo coming soon</div>
+            <div class="photo" data-slot="cat_custom" data-alt="">Photo coming soon</div>
             <div class="card-body"><h3>Custom Fabricated Products</h3><p class="price">View products &rarr;</p></div>
           </a>
         </div>
@@ -145,5 +146,6 @@
   </footer>
   <a class="wa-float" href="https://wa.me/919909217930?text=Hello%20UTSAV%20FABRICATION%2C%20I%20need%20some%20information." aria-label="Chat on WhatsApp">WhatsApp</a>
   <script src="/script.js"></script>
+  <script type="module" src="/site.js"></script>
 </body>
 </html>

@@ -1,5 +1,4 @@
-import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
-import { SUPABASE_URL, SUPABASE_KEY } from '/config.js';
+import { supabase, configured, publicUrl } from '/db.js';
 
 const WHATSAPP = '919909217930';
 const PHONE_TEL = '+919909217930';
@@ -16,10 +15,8 @@ function el(tag, cls, text) {
   return e;
 }
 
-const configured = !SUPABASE_URL.includes('YOUR-') && !SUPABASE_KEY.includes('YOUR-');
-const supabase = configured ? createClient(SUPABASE_URL, SUPABASE_KEY) : null;
 
-const imgUrl = (path) => supabase.storage.from('product-images').getPublicUrl(path).data.publicUrl;
+const imgUrl = (path) => publicUrl('product-images', path);
 const priceText = (p) =>
   p.price_type === 'fixed' && p.price != null
     ? 'Rs ' + Number(p.price).toLocaleString('en-IN')

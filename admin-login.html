@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Admin Login - UTSAV FABRICATION</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/admin.css">
+</head>
+<body class="login-body">
+  <form id="login" class="login-card" autocomplete="on">
+    <h1>Admin Login</h1>
+    <p class="muted">UTSAV FABRICATION staff only</p>
+    <label for="email">Email</label>
+    <input id="email" type="email" required autocomplete="username">
+    <label for="password">Password</label>
+    <input id="password" type="password" required autocomplete="current-password">
+    <button class="btn btn-primary" type="submit" id="go">Sign in</button>
+    <p id="msg" class="msg" role="alert"></p>
+  </form>
+  <script type="module">
+    import { supabase, configured } from '/db.js';
+    const msg = document.getElementById('msg');
+    const go = document.getElementById('go');
+    function show(t) { msg.className = 'msg err'; msg.textContent = t; }
+    if (!configured) show('Website is not connected to the database yet. Fill in config.js first.');
+
+    async function staffRole(userId) {
+      const { data } = await supabase.from('profiles').select('role').eq('id', userId).maybeSingle();
+      return data && ['admin', 'hr'].includes(data.role) ? data.role : null;
+    }
+
+    if (configured) {
+      const { data: { session } } = await supabase.auth.getSession();
+      if (session && await staffRole(session.user.id)) location.replace('/admin.html');
+    }
+
+    document.getElementById('login').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (!configured) return;
+      go.disabled = true; msg.className = 'msg'; msg.textContent = '';
+      const { data, error } = await supabase.auth.signInWithPassword({
+        email: document.getElementById('email').value.trim(),
+        password: document.getElementById('password').value
+      });
+      if (error) { show('Login failed. Check your email and password.'); go.disabled = false; return; }
+      if (!(await staffRole(data.user.id))) {
+        await supabase.auth.signOut();
+        show('This account is not allowed to use the admin area.');
+        go.disabled = false;
+        return;
+      }
+      location.replace('/admin.html');
+    });
+  </script>
+</body>
+</html>

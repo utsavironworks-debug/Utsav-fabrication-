@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Website photos - UTSAV Admin</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/admin.css">
+</head>
+<body>
+  <div id="adminbar"></div>
+  <main class="wrap">
+    <h1>Website photos</h1>
+    <p class="muted">Upload your real photos here. Until you do, the website shows a grey box. Use only real photos of UTSAV FABRICATION.</p>
+    <div id="slots"><p class="muted">Loading...</p></div>
+  </main>
+
+  <script type="module">
+    import { requireRole, supabase, publicUrl, el, say, optimizeImage } from '/admin.js';
+
+    // More photo places are added here as new pages are built.
+    const SLOTS = [
+      { key: 'company_logo',      label: 'Company logo',            hint: 'Shown in the top menu. A PNG with a transparent background works best.', maxW: 600 },
+      { key: 'home_hero',         label: 'Homepage banner',         hint: 'Big photo behind the main headline. Wide photo (landscape) works best.', maxW: 1920 },
+      { key: 'cat_ms_doors_gates',label: 'Homepage: MS Doors and Gates', hint: 'Card photo on the homepage.', maxW: 1000 },
+      { key: 'cat_gi_door_frames',label: 'Homepage: GI Door Frames',     hint: 'Card photo on the homepage.', maxW: 1000 },
+      { key: 'cat_ms_furniture',  label: 'Homepage: MS Furniture',       hint: 'Card photo on the homepage.', maxW: 1000 },
+      { key: 'cat_custom',        label: 'Homepage: Custom Fabricated Products', hint: 'Card photo on the homepage.', maxW: 1000 },
+      { key: 'about_workshop',    label: 'About page: workshop photo',   hint: 'A real photo of your workshop.', maxW: 1400 },
+    ];
+
+    const me = await requireRole('photos');
+    if (me) main();
+
+    async function main() {
+      const rows = {};
+      const { data, error } = await supabase.from('site_images').select('*');
+      if (error) { document.getElementById('slots').replaceChildren(el('p', 'msg err', 'Could not load photos.')); return; }
+      (data || []).forEach((r) => { rows[r.slot_key] = r; });
+
+      const holder = document.getElementById('slots');
+      holder.replaceChildren(...SLOTS.map(buildSlot));
+
+      function buildSlot(slot) {
+        const card = el('div', 'card slot');
+        const preview = el('div', 'preview');
+        const side = el('div');
+        const title = el('strong', '', slot.label);
+        const hint = el('p', 'muted', slot.hint);
+        const msg = el('p', 'msg');
+        const alt = document.createElement('input');
+        alt.type = 'text'; alt.maxLength = 150; alt.placeholder = 'Short description of the photo (helps Google and screen readers)';
+
+        const fileDesktop = fileInput('Choose photo');
+        const fileMobile = fileInput('Optional: different photo for phones');
+        const actions = el('div', 'actions');
+        const saveAlt = el('button', 'btn btn-light btn-small', 'Save description'); saveAlt.type = 'button';
+        const rmDesktop = el('button', 'btn btn-danger btn-small', 'Remove photo'); rmDesktop.type = 'button';
+        const rmMobile = el('button', 'btn btn-danger btn-small', 'Remove phone photo'); rmMobile.type = 'button';
+        actions.append(saveAlt, rmDesktop, rmMobile);
+
+        function fileInput(text) {
+          const wrap = el('div', 'file');
+          const l = el('label', '', text);
+          const i = document.createElement('input');
+          i.type = 'file'; i.accept = 'image/*';
+          l.style.marginTop = '.4rem';
+          wrap.append(l, i);
+          wrap.input = i;
+          return wrap;
+        }
+
+        function draw() {
+          const r = rows[slot.key] || {};
+          preview.replaceChildren();
+          if (r.desktop_path || r.mobile_path) {
+            const img = document.createElement('img');
+            img.src = publicUrl('site-images', r.desktop_path || r.mobile_path) + '?v=' + (r.updated_at || '');
+            img.alt = '';
+            preview.appendChild(img);
+          } else {
+            preview.textContent = 'No photo yet';
+          }
+          alt.value = r.alt_text || '';
+          rmDesktop.hidden = !r.desktop_path;
+          rmMobile.hidden = !r.mobile_path;
+        }
+
+        async function upload(variant, file) {
+          if (!file) return;
+          say(msg, 'Uploading...');
+          try {
+            const col = variant + '_path';
+            const { blob, ext, type } = await optimizeImage(file, variant === 'mobile' ? 900 : slot.maxW);
+            const path = slot.key + '/' + variant + '-' + Date.now() + '.' + ext;
+            const up = await supabase.storage.from('site-images').upload(path, blob, { contentType: type, cacheControl: '31536000' });
+            if (up.error) throw new Error('Upload failed. Please try again.');
+            const old = (rows[slot.key] || {})[col];
+            const now = new Date().toISOString();
+            const { error: e } = await supabase.from('site_images').upsert({ slot_key: slot.key, [col]: path, updated_at: now });
+            if (e) throw new Error('Could not save the photo.');
+            if (old) await supabase.storage.from('site-images').remove([old]);
+            rows[slot.key] = { ...(rows[slot.key] || {}), slot_key: slot.key, [col]: path, updated_at: now };
+            draw();
+            say(msg, 'Photo saved. It is now live on the website.', 'ok');
+          } catch (err) {
+            say(msg, err.message, 'err');
+          }
+        }
+
+        async function remove(variant) {
+          if (!confirm('Remove this photo? The website will show the grey box again.')) return;
+          const col = variant + '_path';
+          const old = (rows[slot.key] || {})[col];
+          if (old) await supabase.storage.from('site-images').remove([old]);
+          const now = new Date().toISOString();
+          const { error: e } = await supabase.from('site_images').update({ [col]: null, updated_at: now }).eq('slot_key', slot.key);
+          if (e) return say(msg, 'Could not remove the photo.', 'err');
+          rows[slot.key] = { ...rows[slot.key], [col]: null, updated_at: now };
+          draw();
+          say(msg, 'Photo removed.', 'ok');
+        }
+
+        fileDesktop.input.addEventListener('change', async (ev) => {
+          const f = ev.target.files[0];
+          if (f) {                                  // instant preview before upload finishes
+            const tmp = document.createElement('img');
+            tmp.src = URL.createObjectURL(f);
+            preview.replaceChildren(tmp);
+          }
+          await upload('desktop', f);
+          ev.target.value = '';
+        });
+        fileMobile.input.addEventListener('change', async (ev) => { await upload('mobile', ev.target.files[0]); ev.target.value = ''; });
+        rmDesktop.addEventListener('click', () => remove('desktop'));
+        rmMobile.addEventListener('click', () => remove('mobile'));
+        saveAlt.addEventListener('click', async () => {
+          const text = alt.value.trim() || null;
+          const { error: e } = await supabase.from('site_images').upsert({ slot_key: slot.key, alt_text: text, updated_at: new Date().toISOString() });
+          if (e) return say(msg, 'Could not save the description.', 'err');
+          rows[slot.key] = { ...(rows[slot.key] || {}), slot_key: slot.key, alt_text: text };
+          say(msg, 'Description saved.', 'ok');
+        });
+
+        side.append(title, hint, fileDesktop, fileMobile, alt, actions, msg);
+        card.append(preview, side);
+        draw();
+        return card;
+      }
+    }
+  </script>
+</body>
+</html>
