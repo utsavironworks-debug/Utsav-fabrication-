@@ -32,39 +32,14 @@
 
     <section class="section">
       <div class="container">
-        <div class="grid">
-          <div class="card">
-            <div class="photo">Photo coming soon</div>
-            <div class="card-body">
-              <h3>MS Doors and Gates</h3>
-              <p>Mild steel doors and gates fabricated to your requirement.</p>
-              <a class="btn btn-dark" href="https://wa.me/919909217930?text=Hello%20UTSAV%20FABRICATION%2C%20I%20want%20to%20enquire%20about%3A%20MS%20Doors%20and%20Gates">Enquire on WhatsApp</a>
-            </div>
-          </div>
-          <div class="card">
-            <div class="photo">Photo coming soon</div>
-            <div class="card-body">
-              <h3>GI Door Frames</h3>
-              <p>Galvanised iron door frames for homes and buildings.</p>
-              <a class="btn btn-dark" href="https://wa.me/919909217930?text=Hello%20UTSAV%20FABRICATION%2C%20I%20want%20to%20enquire%20about%3A%20GI%20Door%20Frames">Enquire on WhatsApp</a>
-            </div>
-          </div>
-          <div class="card">
-            <div class="photo">Photo coming soon</div>
-            <div class="card-body">
-              <h3>MS Furniture</h3>
-              <p>Mild steel furniture, made to order.</p>
-              <a class="btn btn-dark" href="https://wa.me/919909217930?text=Hello%20UTSAV%20FABRICATION%2C%20I%20want%20to%20enquire%20about%3A%20MS%20Furniture">Enquire on WhatsApp</a>
-            </div>
-          </div>
-          <div class="card">
-            <div class="photo">Photo coming soon</div>
-            <div class="card-body">
-              <h3>Custom Fabricated Products</h3>
-              <p>Other metal fabrication work. Send us your requirement.</p>
-              <a class="btn btn-dark" href="https://wa.me/919909217930?text=Hello%20UTSAV%20FABRICATION%2C%20I%20want%20to%20enquire%20about%3A%20Custom%20Fabricated%20Products">Enquire on WhatsApp</a>
-            </div>
-          </div>
+        <div class="filters">
+          <input id="search" type="search" placeholder="Search products" aria-label="Search products">
+        </div>
+        <div class="chips" id="chips" aria-label="Product categories"></div>
+        <div class="grid" id="grid"><p class="muted">Loading products...</p></div>
+        <div id="empty" hidden>
+          <p>No products found here yet. Tell us what you need and we will help.</p>
+          <a class="btn btn-primary" href="https://wa.me/919909217930?text=Hello%20UTSAV%20FABRICATION%2C%20I%20would%20like%20a%20quotation.">Ask on WhatsApp</a>
         </div>
       </div>
     </section>
@@ -113,5 +88,6 @@
   </footer>
   <a class="wa-float" href="https://wa.me/919909217930?text=Hello%20UTSAV%20FABRICATION%2C%20I%20need%20some%20information." aria-label="Chat on WhatsApp">WhatsApp</a>
   <script src="/script.js"></script>
+  <script type="module" src="/products.js"></script>
 </body>
 </html>
