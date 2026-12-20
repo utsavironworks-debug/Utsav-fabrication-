@@ -24,12 +24,16 @@ export async function requireRole(active, allowed = ['admin']) {
   const { data: { session } } = await supabase.auth.getSession();
   if (!session) { location.replace('/admin-login.html'); return null; }
   const { data: profile } = await supabase.from('profiles').select('role,full_name').eq('id', session.user.id).maybeSingle();
-  if (!profile || !allowed.includes(profile.role)) {
+  if (!profile || !['admin', 'hr'].includes(profile.role)) {
     await supabase.auth.signOut();
     location.replace('/admin-login.html');
     return null;
   }
-  drawNav(active);
+  if (!allowed.includes(profile.role)) {                       // staff member without access to this page
+    location.replace(profile.role === 'hr' ? '/admin-applications.html' : '/admin.html');
+    return null;
+  }
+  drawNav(active, profile.role);
   return { user: session.user, role: profile.role };
 }
 
@@ -38,20 +42,23 @@ export async function logout() {
   location.replace('/admin-login.html');
 }
 
-function drawNav(active) {
+function drawNav(active, role) {
   const bar = document.getElementById('adminbar');
   if (!bar) return;
+  const both = ['admin', 'hr'];
   const links = [
-    ['dashboard', '/admin.html', 'Dashboard'],
-    ['products', '/admin-products.html', 'Products'],
-    ['orders', '/admin-orders.html', 'Orders'],
-    ['quotes', '/admin-quotes.html', 'Quotations'],
-    ['photos', '/admin-images.html', 'Website photos'],
-  ];
+    ['dashboard', '/admin.html', 'Dashboard', ['admin']],
+    ['products', '/admin-products.html', 'Products', ['admin']],
+    ['orders', '/admin-orders.html', 'Orders', ['admin']],
+    ['quotes', '/admin-quotes.html', 'Quotations', ['admin']],
+    ['jobs', '/admin-jobs.html', 'Vacancies', both],
+    ['applications', '/admin-applications.html', 'Applications', both],
+    ['photos', '/admin-images.html', 'Website photos', ['admin']],
+  ].filter((l) => l[3].includes(role));
   const wrap = el('div', 'topbar');
   const inner = el('div', 'topbar-inner');
   const brand = el('a', 'brand');
-  brand.href = '/admin.html';
+  brand.href = role === 'hr' ? '/admin-applications.html' : '/admin.html';
   brand.append('UTSAV ', el('span', '', 'ADMIN'));
   const toggle = el('button', 'menu-toggle', '\u2630');
   toggle.type = 'button';

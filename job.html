@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Vacancy - UTSAV FABRICATION</title>
+  <meta name="description" content="Job vacancy at UTSAV FABRICATION.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="logo" href="/index.html" data-slot="company_logo" data-alt="UTSAV FABRICATION">UTSAV <span>FABRICATION</span></a>
+      <button class="menu-btn" id="menuBtn" aria-label="Menu" aria-expanded="false">&#9776;</button>
+      <nav class="nav" id="nav">
+        <a href="/index.html">Home</a>
+        <a href="/about.html">About</a>
+        <a href="/products.html">Products</a>
+        <a href="/careers.html" class="active">Careers</a>
+        <a href="/index.html#contact">Contact</a>
+        <a class="cart-link" href="/cart.html">Cart<span class="cart-count"></span></a>
+        <a class="btn btn-primary" href="/quote.html">Get a Quote</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <section class="section"><div class="container">
+      <p><a class="back" href="/careers.html">&larr; All vacancies</a></p>
+      <div id="job"><p class="muted">Loading...</p></div>
+      <form id="form" class="form-card" novalidate hidden style="margin-top:1.5rem">
+        <h2 style="margin-bottom:.2rem">Apply now</h2>
+        <div class="form-grid">
+          <div><label for="name">Full name <span class="req">*</span></label><input id="name" type="text" maxlength="120" autocomplete="name"></div>
+          <div><label for="phone">Mobile number <span class="req">*</span></label><input id="phone" type="tel" inputmode="tel" maxlength="16" autocomplete="tel" placeholder="10-digit mobile number"></div>
+        </div>
+        <label for="email">Email <span class="req">*</span></label><input id="email" type="email" maxlength="160" autocomplete="email">
+        <label for="resume">Resume <span class="req">*</span></label>
+        <input id="resume" type="file" accept=".pdf,.doc,.docx,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document">
+        <p class="hint">PDF, DOC or DOCX, up to 5 MB.</p>
+        <label for="note">About you (optional)</label>
+        <textarea id="note" maxlength="1500" placeholder="Your skills, experience, or anything you want us to know"></textarea>
+        <label class="check-row"><input id="consent" type="checkbox"><span>I agree that UTSAV FABRICATION may store my details and resume to consider me for work. See the <a href="/privacy.html" style="text-decoration:underline">Privacy Policy</a>.</span></label>
+        <input class="hp" id="website" type="text" tabindex="-1" autocomplete="off" aria-hidden="true">
+        <button class="btn btn-primary" id="submit" type="submit" style="margin-top:1.2rem">Submit application</button>
+        <p id="msg" class="form-msg" role="alert"></p>
+      </form>
+    </div></section>
+  </main>
+  <script type="module">
+    import { supabase, configured } from '/db.js';
+    import { cleanPhone, isEmail, safeFileName, shortRef } from '/util.js';
+    const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+    const $ = (id) => document.getElementById(id);
+    const msg = $('msg');
+    const fail = (t) => { msg.className = 'form-msg err'; msg.textContent = t; };
+    const fmt = (d) => new Date(d + 'T00:00:00').toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' });
+    let job = null;
+
+    const MIME = { pdf: 'application/pdf', doc: 'application/msword', docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' };
+    function resumeType(file) {
+      const ext = (file.name.split('.').pop() || '').toLowerCase();
+      if (!MIME[ext]) return null;
+      return file.type && Object.values(MIME).includes(file.type) ? file.type : MIME[ext];
+    }
+
+    async function init() {
+      const box = $('job');
+      if (!configured) { box.replaceChildren(el('p', 'muted', 'Website is not connected to the database yet.')); return; }
+      const id = new URLSearchParams(location.search).get('id');
+      if (id === 'general') {
+        document.title = 'Send your profile - UTSAV FABRICATION';
+        box.replaceChildren(el('h1', '', 'Send your profile'), el('p', 'lead', 'Tell us about yourself. We will contact you if a suitable position opens.'));
+        $('form').hidden = false; return;
+      }
+      if (!id) { box.replaceChildren(el('p', 'muted', 'Vacancy not found.')); return; }
+      const { data, error } = await supabase.from('jobs').select('*').eq('id', id).maybeSingle();
+      if (error || !data) { box.replaceChildren(el('p', '', 'This vacancy is closed or no longer available.')); return; }
+      job = data;
+      document.title = data.title_en + ' - UTSAV FABRICATION';
+      const nodes = [el('p', 'eyebrow', data.department), el('h1', '', data.title_en)];
+      const meta = el('div', 'job-meta');
+      if (data.experience) meta.append(el('span', '', 'Experience: ' + data.experience));
+      if (data.qualification) meta.append(el('span', '', 'Qualification: ' + data.qualification));
+      if (data.salary_range) meta.append(el('span', '', 'Salary: ' + data.salary_range));
+      if (data.deadline) meta.append(el('span', '', 'Apply by ' + fmt(data.deadline)));
+      nodes.push(meta);
+      if (data.description_en) nodes.push(el('p', 'job-text', data.description_en));
+      box.replaceChildren(...nodes);
+      $('form').hidden = false;
+    }
+
+    $('form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      msg.className = 'form-msg'; msg.textContent = '';
+      const v = (id) => $(id).value.trim();
+      const phone = cleanPhone(v('phone'));
+      const file = $('resume').files[0];
+      if (v('name').length < 2) return fail('Please enter your full name.');
+      if (!phone) return fail('Please enter a valid 10-digit mobile number.');
+      if (!isEmail(v('email'))) return fail('Please enter a valid email address.');
+      if (!file) return fail('Please attach your resume.');
+      const type = resumeType(file);
+      if (!type) return fail('Resume must be a PDF, DOC or DOCX file.');
+      if (file.size > 5 * 1024 * 1024) return fail('The resume is too big. Maximum size is 5 MB.');
+      if (!$('consent').checked) return fail('Please tick the box to agree to the use of your details.');
+      if (v('website')) { location.href = '/thanks.html?type=application&ref=00000000'; return; }     // spam trap
+      const last = Number(localStorage.getItem('utsav_last_submit') || 0);
+      if (Date.now() - last < 20000) return fail('Please wait a few seconds before sending again.');
+
+      $('submit').disabled = true;
+      const id = crypto.randomUUID();
+      const resume_path = id + '/' + safeFileName(file.name);
+      const up = await supabase.storage.from('resumes').upload(resume_path, file, { contentType: type });
+      if (up.error) { $('submit').disabled = false; return fail('Could not upload your resume. Please try again.'); }
+      const { error } = await supabase.from('applications').insert({
+        id, job_id: job ? job.id : null, applicant_name: v('name'), phone: '+91' + phone,
+        email: v('email'), resume_path, cover_note: v('note') || null
+      });
+      if (error) { $('submit').disabled = false; return fail('Sorry, we could not send your application. Please try again.'); }
+      localStorage.setItem('utsav_last_submit', String(Date.now()));
+      location.href = '/thanks.html?type=application&ref=' + shortRef(id);
+    });
+    init();
+  </script>
+  <footer class="site-footer">
+    <div class="container">
+      <div class="footer-grid">
+        <div>
+          <h4>UTSAV FABRICATION</h4>
+          <p>Manufacturing Today. Building Tomorrow.</p>
+          <p style="margin-top:.5rem">Metal fabrication workshop in Unava, Unjha, Mehsana, Gujarat.</p>
+        </div>
+        <div>
+          <h4>Quick Links</h4>
+          <p><a href="/index.html">Home</a></p>
+          <p><a href="/about.html">About</a></p>
+          <p><a href="/products.html">Products</a></p>
+          <p><a href="/careers.html">Careers</a></p>
+          <p><a href="/privacy.html">Privacy Policy</a></p>
+        </div>
+        <div>
+          <h4>Contact</h4>
+          <p><a href="tel:+919909217930">+91 99092 17930</a></p>
+          <p><a href="mailto:utsavironworks@gmail.com">utsavironworks@gmail.com</a></p>
+          <p>Azad Chowk, Main Bazar, Unava, Unjha,<br>Mehsana, Gujarat, India</p>
+        </div>
+      </div>
+      <p class="copy">&copy; UTSAV FABRICATION. All rights reserved.</p>
+    </div>
+  </footer>
+  <a class="wa-float" href="https://wa.me/919909217930?text=Hello%20UTSAV%20FABRICATION%2C%20I%20need%20some%20information." aria-label="Chat on WhatsApp">WhatsApp</a>
+  <script src="/script.js"></script>
+  <script type="module" src="/site.js"></script>
+</body>
+</html>

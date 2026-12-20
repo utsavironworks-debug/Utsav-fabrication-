@@ -30,10 +30,11 @@
       const { data } = await supabase.from('profiles').select('role').eq('id', userId).maybeSingle();
       return data && ['admin', 'hr'].includes(data.role) ? data.role : null;
     }
+    const home = (role) => (role === 'hr' ? '/admin-applications.html' : '/admin.html');
 
     if (configured) {
       const { data: { session } } = await supabase.auth.getSession();
-      if (session && await staffRole(session.user.id)) location.replace('/admin.html');
+      if (session) { const r = await staffRole(session.user.id); if (r) location.replace(home(r)); }
     }
 
     document.getElementById('login').addEventListener('submit', async (e) => {
@@ -45,13 +46,14 @@
         password: document.getElementById('password').value
       });
       if (error) { show('Login failed. Check your email and password.'); go.disabled = false; return; }
-      if (!(await staffRole(data.user.id))) {
+      const role = await staffRole(data.user.id);
+      if (!role) {
         await supabase.auth.signOut();
         show('This account is not allowed to use the admin area.');
         go.disabled = false;
         return;
       }
-      location.replace('/admin.html');
+      location.replace(home(role));
     });
   </script>
 </body>

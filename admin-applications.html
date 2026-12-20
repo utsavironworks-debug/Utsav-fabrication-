@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Applications - UTSAV Admin</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/admin.css">
+</head>
+<body>
+  <div id="adminbar"></div>
+  <main class="wrap">
+    <h1>Job applications</h1>
+    <p class="muted">Private. Only the owner and HR staff can see this page.</p>
+    <div class="chips" id="chips"></div>
+    <p id="msg" class="msg" role="status"></p>
+    <div id="list"><p class="muted">Loading...</p></div>
+  </main>
+  <script type="module">
+    import { requireRole, supabase, el, say } from '/admin.js';
+    import { waLinkFor, shortRef } from '/util.js';
+
+    const STATUSES = ['new', 'reviewing', 'shortlisted', 'interview', 'rejected', 'hired'];
+    const label = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+    const me = await requireRole('applications', ['admin', 'hr']);
+    if (me) main();
+
+    function main() {
+      const list = document.getElementById('list'), msg = document.getElementById('msg'), chips = document.getElementById('chips');
+      let filter = '';
+
+      function drawChips() {
+        chips.replaceChildren(...['', ...STATUSES].map((s) => {
+          const b = el('button', 'chip' + (s === filter ? ' active' : ''), s ? label(s) : 'All'); b.type = 'button';
+          b.addEventListener('click', () => { filter = s; drawChips(); load(); });
+          return b;
+        }));
+      }
+
+      async function load() {
+        say(msg, '');
+        list.replaceChildren(el('p', 'muted', 'Loading...'));
+        let q = supabase.from('applications').select('*, jobs(title_en)').order('created_at', { ascending: false }).limit(100);
+        if (filter) q = q.eq('status', filter);
+        const { data, error } = await q;
+        if (error) { list.replaceChildren(el('p', 'msg err', 'Could not load applications.')); return; }
+        if (!data.length) { list.replaceChildren(el('p', 'muted', 'No applications here yet.')); return; }
+        list.replaceChildren(...data.map(card));
+      }
+
+      function card(a) {
+        const d = el('details', 'item');
+        const sum = el('summary');
+        const row = el('div', 'row');
+        const left = el('div');
+        const t = el('strong', '', a.applicant_name);
+        t.append(el('span', 'tag ' + (a.status === 'new' ? 'warn' : a.status === 'rejected' ? 'off' : a.status === 'hired' ? '' : 'grey'), label(a.status)));
+        const jobName = a.jobs ? a.jobs.title_en : 'General application';
+        left.append(t, el('small', '', '#' + shortRef(a.id) + ' | ' + new Date(a.created_at).toLocaleString('en-IN') + ' | ' + jobName));
+        row.append(left, el('span', 'muted', 'Open'));
+        sum.append(row); d.append(sum);
+
+        const body = el('div', 'body');
+        const kv = el('dl', 'kv');
+        const add = (k, v) => { if (v) kv.append(el('dt', '', k), el('dd', '', String(v))); };
+        add('Applied for', jobName); add('Phone', a.phone); add('Email', a.email); add('About', a.cover_note);
+        body.append(kv);
+
+        const m = el('p', 'msg');
+        const actions = el('div', 'actions');
+        const call = el('a', 'btn btn-dark btn-small', 'Call'); call.href = 'tel:' + a.phone;
+        const wa = el('a', 'btn btn-primary btn-small', 'WhatsApp');
+        wa.href = waLinkFor(a.phone, 'Hello ' + a.applicant_name + ', this is UTSAV FABRICATION about your job application.');
+        actions.append(call, wa);
+        if (a.resume_path) {
+          const view = el('button', 'btn btn-light btn-small', 'Download resume'); view.type = 'button';
+          view.addEventListener('click', async () => {
+            const { data, error } = await supabase.storage.from('resumes').createSignedUrl(a.resume_path, 120);
+            if (error || !data) return say(m, 'Could not open the resume.', 'err');
+            window.open(data.signedUrl, '_blank', 'noopener');
+          });
+          actions.append(view);
+        }
+        body.append(actions);
+
+        body.append(el('h2', '', 'Update application'));
+        const status = document.createElement('select');
+        STATUSES.forEach((s) => { const o = el('option', '', label(s)); o.value = s; status.appendChild(o); });
+        status.value = a.status;
+        body.append(el('label', '', 'Status'), status);
+        const save = el('button', 'btn btn-primary', 'Save'); save.type = 'button'; save.style.marginTop = '1rem';
+        save.addEventListener('click', async () => {
+          save.disabled = true;
+          const { error } = await supabase.from('applications').update({ status: status.value }).eq('id', a.id);
+          save.disabled = false;
+          if (error) return say(m, 'Could not save. Please try again.', 'err');
+          say(m, 'Saved.', 'ok');
+        });
+        const del = el('button', 'btn btn-danger', 'Delete application and resume'); del.type = 'button';
+        del.style.cssText = 'margin-top:1rem;margin-left:.5rem';
+        del.addEventListener('click', async () => {
+          if (!confirm('Permanently delete this application and the resume file?')) return;
+          if (a.resume_path) {
+            const r = await supabase.storage.from('resumes').remove([a.resume_path]);
+            if (r.error || (Array.isArray(r.data) && r.data.length === 0)) {
+              return say(m, 'The resume file could not be deleted, so nothing was removed. Make sure the Step 7 SQL was run.', 'err');
+            }
+          }
+          const { error } = await supabase.from('applications').delete().eq('id', a.id);
+          if (error) return say(m, 'Could not delete the application.', 'err');
+          load();
+        });
+        body.append(save, del, m);
+        d.append(body);
+        return d;
+      }
+
+      drawChips();
+      load();
+    }
+  </script>
+</body>
+</html>

@@ -20,6 +20,7 @@
         <a href="/index.html">Home</a>
         <a href="/about.html">About</a>
         <a href="/products.html" class="active">Products</a>
+        <a href="/careers.html">Careers</a>
         <a href="/index.html#contact">Contact</a>
         <a class="cart-link" href="/cart.html">Cart<span class="cart-count"></span></a>
         <a class="btn btn-primary" href="/quote.html">Get a Quote</a>
@@ -42,11 +43,15 @@
   </main>
   <script type="module">
     const p = new URLSearchParams(location.search);
-    const type = p.get('type') === 'quote' ? 'quote' : 'order';
+    const t0 = p.get('type');
+    const type = t0 === 'quote' || t0 === 'application' ? t0 : 'order';
     const ref = (p.get('ref') || '').toUpperCase();
-    document.getElementById('what').textContent = type === 'quote'
-      ? 'We have received your quotation request. We will review it and reply with a price.'
-      : 'We have received your order request. We will contact you to confirm your order and delivery.';
+    const TEXT = {
+      quote: 'We have received your quotation request. We will review it and reply with a price.',
+      application: 'We have received your application. If your profile matches a position, we will contact you.',
+      order: 'We have received your order request. We will contact you to confirm your order and delivery.'
+    };
+    document.getElementById('what').textContent = TEXT[type];
     if (/^[A-Z0-9]{4,12}$/.test(ref)) { const r = document.getElementById('ref'); r.textContent = ref; r.hidden = false; }
   </script>
   <footer class="site-footer">
@@ -62,6 +67,8 @@
           <p><a href="/index.html">Home</a></p>
           <p><a href="/about.html">About</a></p>
           <p><a href="/products.html">Products</a></p>
+          <p><a href="/careers.html">Careers</a></p>
+          <p><a href="/privacy.html">Privacy Policy</a></p>
         </div>
         <div>
           <h4>Contact</h4>

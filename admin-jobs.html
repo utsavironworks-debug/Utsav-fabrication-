@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Vacancies - UTSAV Admin</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/admin.css">
+</head>
+<body>
+  <div id="adminbar"></div>
+  <main class="wrap">
+    <div class="toolbar">
+      <h1>Vacancies</h1>
+      <button class="btn btn-primary" id="addBtn" type="button">+ New vacancy</button>
+    </div>
+    <p id="msg" class="msg" role="status"></p>
+    <div id="list"><p class="muted">Loading...</p></div>
+
+    <form id="form" class="card" hidden>
+      <h2 id="formTitle" style="margin-top:0">New vacancy</h2>
+      <div class="grid2">
+        <div><label for="department">Department *</label><select id="department"></select></div>
+        <div><label for="status">Status</label>
+          <select id="status">
+            <option value="open">Open (visible on website)</option>
+            <option value="draft">Draft (hidden)</option>
+            <option value="closed">Closed (hidden)</option>
+          </select></div>
+      </div>
+      <label for="title_en">Job title (English) *</label>
+      <input id="title_en" type="text" maxlength="150">
+      <label for="description_en">Job description</label>
+      <textarea id="description_en" maxlength="4000" style="min-height:140px" placeholder="Duties and what the job involves"></textarea>
+      <div class="grid2">
+        <div><label for="qualification">Qualification required</label><input id="qualification" type="text" maxlength="200"></div>
+        <div><label for="experience">Experience required</label><input id="experience" type="text" maxlength="150" placeholder="e.g. 2 years, or Fresher"></div>
+        <div><label for="salary_range">Salary range (optional)</label><input id="salary_range" type="text" maxlength="150" placeholder="Leave empty to hide"></div>
+        <div><label for="deadline">Application deadline (optional)</label><input id="deadline" type="date"></div>
+      </div>
+      <details>
+        <summary>Hindi and Gujarati text (optional, used in Step 8)</summary>
+        <label for="title_hi">Title (Hindi)</label><input id="title_hi" type="text" maxlength="150">
+        <label for="description_hi">Description (Hindi)</label><textarea id="description_hi" maxlength="4000"></textarea>
+        <label for="title_gu">Title (Gujarati)</label><input id="title_gu" type="text" maxlength="150">
+        <label for="description_gu">Description (Gujarati)</label><textarea id="description_gu" maxlength="4000"></textarea>
+      </details>
+      <div class="actions" style="margin-top:1.2rem">
+        <button class="btn btn-primary" type="submit" id="saveBtn">Save vacancy</button>
+        <button class="btn btn-light" type="button" id="cancelBtn">Close</button>
+      </div>
+      <p id="formMsg" class="msg" role="status"></p>
+    </form>
+  </main>
+
+  <script type="module">
+    import { requireRole, supabase, el, say } from '/admin.js';
+
+    const DEPARTMENTS = ['Production', 'Engineering', 'Quality Control', 'Operations', 'Sales and Marketing', 'Administration',
+      'Accounting', 'Logistics', 'Management', 'Internships and Training'];
+    const me = await requireRole('jobs', ['admin', 'hr']);
+    if (me) main();
+
+    function main() {
+      const $ = (id) => document.getElementById(id);
+      const form = $('form'), msg = $('msg'), formMsg = $('formMsg');
+      let editingId = null;
+      const val = (id) => { const v = $(id).value.trim(); return v === '' ? null : v; };
+      const TEXT = ['title_en', 'description_en', 'qualification', 'experience', 'salary_range', 'title_hi', 'description_hi', 'title_gu', 'description_gu'];
+      const today = () => new Date().toISOString().slice(0, 10);
+
+      $('department').replaceChildren(...DEPARTMENTS.map((d) => { const o = el('option', '', d); o.value = d; return o; }));
+
+      async function load() {
+        const { data, error } = await supabase.from('jobs').select('*').order('created_at', { ascending: false });
+        const list = $('list');
+        if (error) { list.replaceChildren(el('p', 'msg err', 'Could not load vacancies.')); return; }
+        if (!data.length) { list.replaceChildren(el('p', 'muted', 'No vacancies yet. Tap "+ New vacancy".')); return; }
+        list.replaceChildren(...data.map((j) => {
+          const card = el('div', 'card');
+          const row = el('div', 'row');
+          const info = el('div');
+          const expired = j.status === 'open' && j.deadline && j.deadline < today();
+          const title = el('strong', '', j.title_en);
+          title.append(el('span', 'tag ' + (j.status === 'open' && !expired ? '' : j.status === 'draft' ? 'grey' : 'off'),
+            expired ? 'Deadline passed' : j.status.charAt(0).toUpperCase() + j.status.slice(1)));
+          info.append(title, el('small', '', j.department + (j.deadline ? ' | Apply by ' + j.deadline : '')));
+          const actions = el('div', 'actions');
+          const edit = el('button', 'btn btn-dark btn-small', 'Edit'); edit.type = 'button';
+          edit.addEventListener('click', () => openForm(j));
+          const toggle = el('button', 'btn btn-light btn-small', j.status === 'open' ? 'Close' : 'Publish'); toggle.type = 'button';
+          toggle.addEventListener('click', async () => {
+            const { error: e } = await supabase.from('jobs').update({ status: j.status === 'open' ? 'closed' : 'open' }).eq('id', j.id);
+            if (e) say(msg, 'Could not change the status.', 'err'); else load();
+          });
+          const del = el('button', 'btn btn-danger btn-small', 'Delete'); del.type = 'button';
+          del.addEventListener('click', async () => {
+            if (!confirm('Delete "' + j.title_en + '"? Applications already received are kept.')) return;
+            const { error: e } = await supabase.from('jobs').delete().eq('id', j.id);
+            if (e) return say(msg, 'Could not delete the vacancy.', 'err');
+            say(msg, 'Vacancy deleted.', 'ok'); if (editingId === j.id) form.hidden = true; load();
+          });
+          actions.append(edit, toggle, del);
+          row.append(info, actions); card.append(row);
+          return card;
+        }));
+      }
+
+      function openForm(j) {
+        form.reset(); say(formMsg, ''); say(msg, '');
+        editingId = j ? j.id : null;
+        $('formTitle').textContent = j ? 'Edit vacancy' : 'New vacancy';
+        $('status').value = j ? j.status : 'open';
+        if (j) {
+          $('department').value = j.department;
+          TEXT.forEach((k) => { $(k).value = j[k] == null ? '' : j[k]; });
+          $('deadline').value = j.deadline || '';
+        }
+        form.hidden = false;
+        form.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+
+      $('addBtn').addEventListener('click', () => openForm(null));
+      $('cancelBtn').addEventListener('click', () => { form.hidden = true; editingId = null; });
+
+      form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        say(formMsg, '');
+        if (!val('title_en')) return say(formMsg, 'Please enter the job title.', 'err');
+        const payload = { department: $('department').value, status: $('status').value, deadline: val('deadline') };
+        TEXT.forEach((k) => { payload[k] = val(k); });
+        $('saveBtn').disabled = true;
+        const res = editingId
+          ? await supabase.from('jobs').update(payload).eq('id', editingId)
+          : await supabase.from('jobs').insert(payload);
+        $('saveBtn').disabled = false;
+        if (res.error) return say(formMsg, 'Could not save the vacancy. Please try again.', 'err');
+        const warn = payload.status === 'open' && payload.deadline && payload.deadline < today()
+          ? ' Note: the deadline has already passed, so it will not show on the website.' : '';
+        say(formMsg, 'Vacancy saved.' + warn, 'ok');
+        if (!editingId) { form.reset(); }
+        load();
+      });
+
+      load();
+    }
+  </script>
+</body>
+</html>

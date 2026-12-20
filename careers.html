@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Careers - UTSAV FABRICATION</title>
+  <meta name="description" content="Current job vacancies at UTSAV FABRICATION, Unjha, Gujarat.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="logo" href="/index.html" data-slot="company_logo" data-alt="UTSAV FABRICATION">UTSAV <span>FABRICATION</span></a>
+      <button class="menu-btn" id="menuBtn" aria-label="Menu" aria-expanded="false">&#9776;</button>
+      <nav class="nav" id="nav">
+        <a href="/index.html">Home</a>
+        <a href="/about.html">About</a>
+        <a href="/products.html">Products</a>
+        <a href="/careers.html" class="active">Careers</a>
+        <a href="/index.html#contact">Contact</a>
+        <a class="cart-link" href="/cart.html">Cart<span class="cart-count"></span></a>
+        <a class="btn btn-primary" href="/quote.html">Get a Quote</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <section class="page-hero"><div class="container"><h1>Careers</h1><p>Join the UTSAV FABRICATION team.</p></div></section>
+    <section class="section"><div class="container">
+      <h2>Current vacancies</h2>
+      <div class="bar"></div>
+      <div class="chips" id="chips"></div>
+      <div class="grid" id="grid"><p class="muted">Loading vacancies...</p></div>
+      <div id="none" hidden>
+        <p>There are no open vacancies right now. You are welcome to send us your profile and we will contact you if a suitable position opens.</p>
+      </div>
+      <div class="btn-row"><a class="btn btn-dark" href="/job.html?id=general">Send your profile</a></div>
+    </div></section>
+  </main>
+  <script type="module">
+    import { supabase, configured } from '/db.js';
+    const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+    const grid = document.getElementById('grid'), none = document.getElementById('none'), chips = document.getElementById('chips');
+    let jobs = [], dept = '';
+    const fmt = (d) => new Date(d + 'T00:00:00').toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
+
+    function draw() {
+      const shown = jobs.filter((j) => !dept || j.department === dept);
+      grid.replaceChildren(...shown.map((j) => {
+        const a = el('a', 'card'); a.href = '/job.html?id=' + encodeURIComponent(j.id);
+        const body = el('div', 'card-body');
+        body.append(el('h3', '', j.title_en), el('p', 'muted', j.department));
+        if (j.experience) body.append(el('p', '', 'Experience: ' + j.experience));
+        if (j.deadline) body.append(el('p', 'hint', 'Apply by ' + fmt(j.deadline)));
+        body.append(el('p', 'price', 'View and apply \u2192'));
+        a.append(body);
+        return a;
+      }));
+      none.hidden = jobs.length > 0;
+      const depts = [...new Set(jobs.map((j) => j.department))];
+      chips.replaceChildren(...(depts.length > 1 ? ['', ...depts] : []).map((d) => {
+        const b = el('button', 'chip' + (d === dept ? ' active' : ''), d || 'All'); b.type = 'button';
+        b.addEventListener('click', () => { dept = d; draw(); });
+        return b;
+      }));
+    }
+
+    async function init() {
+      if (!configured) { grid.replaceChildren(el('p', 'muted', 'Website is not connected to the database yet.')); return; }
+      const { data, error } = await supabase.from('jobs')
+        .select('id,department,title_en,experience,deadline').order('created_at', { ascending: false });
+      if (error) { grid.replaceChildren(el('p', 'muted', 'Could not load vacancies. Please try again.')); return; }
+      jobs = data; draw();
+    }
+    init();
+  </script>
+  <footer class="site-footer">
+    <div class="container">
+      <div class="footer-grid">
+        <div>
+          <h4>UTSAV FABRICATION</h4>
+          <p>Manufacturing Today. Building Tomorrow.</p>
+          <p style="margin-top:.5rem">Metal fabrication workshop in Unava, Unjha, Mehsana, Gujarat.</p>
+        </div>
+        <div>
+          <h4>Quick Links</h4>
+          <p><a href="/index.html">Home</a></p>
+          <p><a href="/about.html">About</a></p>
+          <p><a href="/products.html">Products</a></p>
+          <p><a href="/careers.html">Careers</a></p>
+          <p><a href="/privacy.html">Privacy Policy</a></p>
+        </div>
+        <div>
+          <h4>Contact</h4>
+          <p><a href="tel:+919909217930">+91 99092 17930</a></p>
+          <p><a href="mailto:utsavironworks@gmail.com">utsavironworks@gmail.com</a></p>
+          <p>Azad Chowk, Main Bazar, Unava, Unjha,<br>Mehsana, Gujarat, India</p>
+        </div>
+      </div>
+      <p class="copy">&copy; UTSAV FABRICATION. All rights reserved.</p>
+    </div>
+  </footer>
+  <a class="wa-float" href="https://wa.me/919909217930?text=Hello%20UTSAV%20FABRICATION%2C%20I%20need%20some%20information." aria-label="Chat on WhatsApp">WhatsApp</a>
+  <script src="/script.js"></script>
+  <script type="module" src="/site.js"></script>
+</body>
+</html>
