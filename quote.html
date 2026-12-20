@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="robots" content="noindex">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Request a Quotation - UTSAV FABRICATION</title>
+  <meta name="description" content="Request a quotation for MS doors and gates, GI door frames, MS furniture and custom fabricated products.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="logo" href="/index.html" data-slot="company_logo" data-alt="UTSAV FABRICATION">UTSAV <span>FABRICATION</span></a>
+      <button class="menu-btn" id="menuBtn" aria-label="Menu" aria-expanded="false">&#9776;</button>
+      <nav class="nav" id="nav">
+        <a href="/index.html">Home</a>
+        <a href="/about.html">About</a>
+        <a href="/products.html" class="active">Products</a>
+        <a href="/index.html#contact">Contact</a>
+        <a class="cart-link" href="/cart.html">Cart<span class="cart-count"></span></a>
+        <a class="btn btn-primary" href="/quote.html">Get a Quote</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <section class="page-hero"><div class="container"><h1>Request a Quotation</h1><p>Tell us what you need. We will reply with a price and details.</p></div></section>
+    <section class="section"><div class="container">
+      <form id="form" class="form-card" novalidate>
+        <p id="forProduct" class="hint" style="font-weight:600;color:#172332"></p>
+        <div id="typeBox">
+          <label for="ptype">Product type <span class="req">*</span></label>
+          <select id="ptype"></select>
+        </div>
+        <div class="form-grid">
+          <div><label for="name">Your name <span class="req">*</span></label><input id="name" type="text" maxlength="120" autocomplete="name"></div>
+          <div><label for="phone">Mobile number <span class="req">*</span></label><input id="phone" type="tel" inputmode="tel" maxlength="16" autocomplete="tel" placeholder="10-digit mobile number"></div>
+        </div>
+        <label for="email">Email (optional)</label><input id="email" type="email" maxlength="160" autocomplete="email">
+        <div class="form-grid">
+          <div><label for="material">Material (if you know)</label><input id="material" type="text" maxlength="150" placeholder="e.g. MS, GI"></div>
+          <div><label for="dimensions">Size / dimensions <span class="req">*</span></label><input id="dimensions" type="text" maxlength="150" placeholder="e.g. width x height"></div>
+          <div><label for="quantity">Quantity <span class="req">*</span></label><input id="quantity" type="number" min="1" step="1" inputmode="numeric" value="1"></div>
+          <div><label for="location">Delivery location <span class="req">*</span></label><input id="location" type="text" maxlength="200" placeholder="Town / city, state"></div>
+        </div>
+        <label for="notes">Other details (optional)</label>
+        <textarea id="notes" maxlength="1500" placeholder="Finish, design, deadline, anything else"></textarea>
+        <label for="drawing">Drawing or photo (optional)</label>
+        <input id="drawing" type="file" accept="application/pdf,image/jpeg,image/png">
+        <p class="hint">PDF, JPG or PNG, up to 10 MB.</p>
+        <input class="hp" id="website" type="text" tabindex="-1" autocomplete="off" aria-hidden="true">
+        <button class="btn btn-primary" id="submit" type="submit" style="margin-top:1.2rem">Send quotation request</button>
+        <p id="msg" class="form-msg" role="alert"></p>
+      </form>
+    </div></section>
+  </main>
+  <script type="module">
+    import { supabase, configured } from '/db.js';
+    import { cleanPhone, isEmail, safeFileName, shortRef } from '/util.js';
+    const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+    const $ = (id) => document.getElementById(id);
+    const msg = $('msg');
+    const fail = (t) => { msg.className = 'form-msg err'; msg.textContent = t; };
+    let product = null;
+
+    async function init() {
+      if (!configured) { fail('Website is not connected to the database yet.'); return; }
+      const pid = new URLSearchParams(location.search).get('product');
+      if (pid) {
+        const { data } = await supabase.from('products').select('id,product_code,name_en').eq('id', pid).maybeSingle();
+        if (data) { product = data; $('forProduct').textContent = 'Quotation for: ' + data.name_en + ' (' + data.product_code + ')'; $('typeBox').hidden = true; }
+      }
+      if (!product) {
+        const { data: cats } = await supabase.from('categories').select('slug,name_en').order('sort_order');
+        const opts = [{ name_en: 'Select product type' }, ...(cats || []), { name_en: 'Other' }];
+        $('ptype').replaceChildren(...opts.map((c, i) => { const o = el('option', '', c.name_en); o.value = i ? c.name_en : ''; return o; }));
+      }
+    }
+
+    $('form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      msg.className = 'form-msg'; msg.textContent = '';
+      const v = (id) => $(id).value.trim();
+      const phone = cleanPhone(v('phone'));
+      const qty = parseInt(v('quantity'), 10);
+      const file = $('drawing').files[0];
+      if (!product && !v('ptype')) return fail('Please select the product type.');
+      if (v('name').length < 2) return fail('Please enter your name.');
+      if (!phone) return fail('Please enter a valid 10-digit mobile number.');
+      if (v('email') && !isEmail(v('email'))) return fail('Please check your email address.');
+      if (!v('dimensions')) return fail('Please enter the size or dimensions.');
+      if (!isFinite(qty) || qty < 1) return fail('Quantity must be 1 or more.');
+      if (!v('location')) return fail('Please enter the delivery location.');
+      if (file) {
+        if (!['application/pdf', 'image/jpeg', 'image/png'].includes(file.type)) return fail('Drawing must be a PDF, JPG or PNG file.');
+        if (file.size > 10 * 1024 * 1024) return fail('The file is too big. Maximum size is 10 MB.');
+      }
+      if (v('website')) { location.href = '/thanks.html?type=quote&ref=00000000'; return; }     // spam trap
+      const last = Number(localStorage.getItem('utsav_last_submit') || 0);
+      if (Date.now() - last < 20000) return fail('Please wait a few seconds before sending again.');
+
+      $('submit').disabled = true;
+      const id = crypto.randomUUID();
+      let drawing_path = null;
+      if (file) {
+        drawing_path = id + '/' + safeFileName(file.name);
+        const up = await supabase.storage.from('drawings').upload(drawing_path, file, { contentType: file.type });
+        if (up.error) { $('submit').disabled = false; return fail('Could not upload the file. Please try a smaller file or send without it.'); }
+      }
+      const notes = [(!product ? 'Product type: ' + v('ptype') : ''), v('notes')].filter(Boolean).join('\n') || null;
+      const { error } = await supabase.from('quotes').insert({
+        id, customer_name: v('name'), phone: '+91' + phone, email: v('email') || null,
+        product_id: product ? product.id : null, material: v('material') || null, dimensions: v('dimensions'),
+        quantity: qty, delivery_location: v('location'), drawing_path, notes
+      });
+      if (error) { $('submit').disabled = false; return fail('Sorry, we could not send your request. Please try again or call us.'); }
+      localStorage.setItem('utsav_last_submit', String(Date.now()));
+      location.href = '/thanks.html?type=quote&ref=' + shortRef(id);
+    });
+    init();
+  </script>
+  <footer class="site-footer">
+    <div class="container">
+      <div class="footer-grid">
+        <div>
+          <h4>UTSAV FABRICATION</h4>
+          <p>Manufacturing Today. Building Tomorrow.</p>
+          <p style="margin-top:.5rem">Metal fabrication workshop in Unava, Unjha, Mehsana, Gujarat.</p>
+        </div>
+        <div>
+          <h4>Quick Links</h4>
+          <p><a href="/index.html">Home</a></p>
+          <p><a href="/about.html">About</a></p>
+          <p><a href="/products.html">Products</a></p>
+        </div>
+        <div>
+          <h4>Contact</h4>
+          <p><a href="tel:+919909217930">+91 99092 17930</a></p>
+          <p><a href="mailto:utsavironworks@gmail.com">utsavironworks@gmail.com</a></p>
+          <p>Azad Chowk, Main Bazar, Unava, Unjha,<br>Mehsana, Gujarat, India</p>
+        </div>
+      </div>
+      <p class="copy">&copy; UTSAV FABRICATION. All rights reserved.</p>
+    </div>
+  </footer>
+  <a class="wa-float" href="https://wa.me/919909217930?text=Hello%20UTSAV%20FABRICATION%2C%20I%20need%20some%20information." aria-label="Chat on WhatsApp">WhatsApp</a>
+  <script src="/script.js"></script>
+  <script type="module" src="/site.js"></script>
+</body>
+</html>

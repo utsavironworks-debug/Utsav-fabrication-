@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="robots" content="noindex">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Checkout - UTSAV FABRICATION</title>
+  <meta name="description" content="Send your order request to UTSAV FABRICATION.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="logo" href="/index.html" data-slot="company_logo" data-alt="UTSAV FABRICATION">UTSAV <span>FABRICATION</span></a>
+      <button class="menu-btn" id="menuBtn" aria-label="Menu" aria-expanded="false">&#9776;</button>
+      <nav class="nav" id="nav">
+        <a href="/index.html">Home</a>
+        <a href="/about.html">About</a>
+        <a href="/products.html" class="active">Products</a>
+        <a href="/index.html#contact">Contact</a>
+        <a class="cart-link" href="/cart.html">Cart<span class="cart-count"></span></a>
+        <a class="btn btn-primary" href="/quote.html">Get a Quote</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <section class="page-hero"><div class="container"><h1>Checkout</h1><p>Send us your order request. We will contact you to confirm it.</p></div></section>
+    <section class="section"><div class="container">
+      <div id="summary" class="summary"><p class="muted">Loading your cart...</p></div>
+      <form id="form" class="form-card" novalidate hidden>
+        <div class="form-grid">
+          <div><label for="name">Full name <span class="req">*</span></label><input id="name" type="text" maxlength="120" autocomplete="name"></div>
+          <div><label for="phone">Mobile number <span class="req">*</span></label><input id="phone" type="tel" inputmode="tel" maxlength="16" autocomplete="tel" placeholder="10-digit mobile number"></div>
+        </div>
+        <label for="email">Email (optional)</label><input id="email" type="email" maxlength="160" autocomplete="email">
+        <label for="address">Delivery address <span class="req">*</span></label><textarea id="address" maxlength="500" autocomplete="street-address"></textarea>
+        <div class="form-grid">
+          <div><label for="city">City / Town <span class="req">*</span></label><input id="city" type="text" maxlength="80" autocomplete="address-level2"></div>
+          <div><label for="state">State <span class="req">*</span></label><select id="state"></select></div>
+          <div><label for="pincode">PIN code <span class="req">*</span></label><input id="pincode" type="text" inputmode="numeric" maxlength="6" autocomplete="postal-code"></div>
+        </div>
+        <label for="notes">Notes (optional)</label><textarea id="notes" maxlength="1000" placeholder="Anything we should know about delivery or the order"></textarea>
+        <input class="hp" id="website" type="text" tabindex="-1" autocomplete="off" aria-hidden="true">
+        <p class="hint" style="margin-top:1rem">This is an order request. Payment is not taken on the website. We will call or message you to confirm the order, delivery and payment.</p>
+        <button class="btn btn-primary" id="submit" type="submit" style="margin-top:1rem">Send order request</button>
+        <p id="msg" class="form-msg" role="alert"></p>
+      </form>
+    </div></section>
+  </main>
+  <script type="module">
+    import { supabase, configured } from '/db.js';
+    import { getCart, clearCart } from '/cart.js';
+    import { cleanPhone, isPincode, isEmail, rupees, shortRef, STATES } from '/util.js';
+    const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+    const $ = (id) => document.getElementById(id);
+    const form = $('form'), msg = $('msg');
+    const fail = (t) => { msg.className = 'form-msg err'; msg.textContent = t; };
+
+    $('state').replaceChildren(...['Select state', ...STATES].map((s, i) => { const o = el('option', '', s); o.value = i ? s : ''; return o; }));
+    $('state').value = 'Gujarat';
+
+    // Reads the cart and fresh prices from the database.
+    async function loadItems() {
+      const cart = getCart();
+      if (!cart.length) return { empty: true };
+      const { data, error } = await supabase.from('products')
+        .select('id,product_code,name_en,price_type,price,stock_status,min_order_qty').in('id', cart.map((i) => i.id));
+      if (error) return { problem: 'Could not load your cart. Please try again.' };
+      const items = []; let bad = false;
+      cart.forEach((c) => {
+        const p = data.find((x) => x.id === c.id);
+        if (!p || p.price_type !== 'fixed' || p.price == null || p.stock_status === 'out_of_stock' || c.qty < (p.min_order_qty || 1)) { bad = true; return; }
+        items.push({ product_id: p.id, code: p.product_code, name: p.name_en, qty: c.qty, unit_price: Number(p.price), line_total: Number(p.price) * c.qty });
+      });
+      return { items, bad, total: items.reduce((s, i) => s + i.line_total, 0) };
+    }
+
+    async function init() {
+      const box = $('summary');
+      if (!configured) { box.replaceChildren(el('p', 'form-msg err', 'Website is not connected to the database yet.')); return; }
+      const r = await loadItems();
+      if (r.empty) { const a = el('a', 'btn btn-primary', 'Browse products'); a.href = '/products.html'; box.replaceChildren(el('p', '', 'Your cart is empty.'), el('p'), a); return; }
+      if (r.problem) { box.replaceChildren(el('p', 'form-msg err', r.problem)); return; }
+      if (r.bad) { const a = el('a', 'btn btn-primary', 'Go to cart'); a.href = '/cart.html'; box.replaceChildren(el('p', 'form-msg err', 'Some items in your cart cannot be ordered online. Please review your cart.'), el('p'), a); return; }
+      const nodes = r.items.map((i) => { const l = el('div', 'line'); l.append(el('span', '', i.name + ' x ' + i.qty), el('span', '', rupees(i.line_total))); return l; });
+      const t = el('div', 'line total'); t.append(el('span', '', 'Total'), el('span', '', rupees(r.total)));
+      box.replaceChildren(...nodes, t);
+      form.hidden = false;
+    }
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      msg.className = 'form-msg'; msg.textContent = '';
+      const v = (id) => $(id).value.trim();
+      const phone = cleanPhone(v('phone'));
+      if (v('name').length < 2) return fail('Please enter your full name.');
+      if (!phone) return fail('Please enter a valid 10-digit mobile number.');
+      if (v('email') && !isEmail(v('email'))) return fail('Please check your email address.');
+      if (v('address').length < 8) return fail('Please enter your full delivery address.');
+      if (!v('city')) return fail('Please enter your city or town.');
+      if (!v('state')) return fail('Please select your state.');
+      if (!isPincode(v('pincode'))) return fail('Please enter a valid 6-digit PIN code.');
+
+      if (v('website')) { location.href = '/thanks.html?type=order&ref=00000000'; return; }       // spam trap
+      const last = Number(localStorage.getItem('utsav_last_submit') || 0);
+      if (Date.now() - last < 20000) return fail('Please wait a few seconds before sending again.');
+
+      $('submit').disabled = true;
+      const r = await loadItems();
+      if (!r.items || !r.items.length || r.bad) { $('submit').disabled = false; return fail('Your cart changed. Please review your cart.'); }
+      const id = crypto.randomUUID();
+      const { error } = await supabase.from('orders').insert({
+        id, customer_name: v('name'), phone: '+91' + phone, email: v('email') || null,
+        address: v('address'), city: v('city'), state: v('state'), pincode: v('pincode'),
+        items: r.items, total: r.total, notes: v('notes') || null
+      });                                                   // no .select(): visitors cannot read orders back
+      if (error) { $('submit').disabled = false; return fail('Sorry, we could not send your order. Please try again or call us.'); }
+      localStorage.setItem('utsav_last_submit', String(Date.now()));
+      clearCart();
+      location.href = '/thanks.html?type=order&ref=' + shortRef(id);
+    });
+    init();
+  </script>
+  <footer class="site-footer">
+    <div class="container">
+      <div class="footer-grid">
+        <div>
+          <h4>UTSAV FABRICATION</h4>
+          <p>Manufacturing Today. Building Tomorrow.</p>
+          <p style="margin-top:.5rem">Metal fabrication workshop in Unava, Unjha, Mehsana, Gujarat.</p>
+        </div>
+        <div>
+          <h4>Quick Links</h4>
+          <p><a href="/index.html">Home</a></p>
+          <p><a href="/about.html">About</a></p>
+          <p><a href="/products.html">Products</a></p>
+        </div>
+        <div>
+          <h4>Contact</h4>
+          <p><a href="tel:+919909217930">+91 99092 17930</a></p>
+          <p><a href="mailto:utsavironworks@gmail.com">utsavironworks@gmail.com</a></p>
+          <p>Azad Chowk, Main Bazar, Unava, Unjha,<br>Mehsana, Gujarat, India</p>
+        </div>
+      </div>
+      <p class="copy">&copy; UTSAV FABRICATION. All rights reserved.</p>
+    </div>
+  </footer>
+  <a class="wa-float" href="https://wa.me/919909217930?text=Hello%20UTSAV%20FABRICATION%2C%20I%20need%20some%20information." aria-label="Chat on WhatsApp">WhatsApp</a>
+  <script src="/script.js"></script>
+  <script type="module" src="/site.js"></script>
+</body>
+</html>

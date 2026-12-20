@@ -44,6 +44,8 @@ function drawNav(active) {
   const links = [
     ['dashboard', '/admin.html', 'Dashboard'],
     ['products', '/admin-products.html', 'Products'],
+    ['orders', '/admin-orders.html', 'Orders'],
+    ['quotes', '/admin-quotes.html', 'Quotations'],
     ['photos', '/admin-images.html', 'Website photos'],
   ];
   const wrap = el('div', 'topbar');

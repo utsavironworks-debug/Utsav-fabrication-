@@ -1,4 +1,5 @@
 import { supabase, configured, publicUrl } from '/db.js';
+import { addToCart } from '/cart.js';
 
 const WHATSAPP = '919909217930';
 const PHONE_TEL = '+919909217930';
@@ -163,8 +164,43 @@ async function initDetail() {
     info.append(table);
   }
 
+  // buy box: fixed-price products can be added to the cart, others need a quotation
+  const canBuy = p.price_type === 'fixed' && p.price != null && p.stock_status !== 'out_of_stock';
+  const buy = el('div', 'buy-box');
+  if (canBuy) {
+    const minQ = p.min_order_qty || 1;
+    const qwrap = el('div', 'qty');
+    const minus = el('button', '', '\u2212'); minus.type = 'button'; minus.setAttribute('aria-label', 'Decrease');
+    const num = el('span', '', String(minQ));
+    const plus = el('button', '', '+'); plus.type = 'button'; plus.setAttribute('aria-label', 'Increase');
+    let qty = minQ;
+    minus.addEventListener('click', () => { qty = Math.max(minQ, qty - 1); num.textContent = String(qty); });
+    plus.addEventListener('click', () => { qty = Math.min(9999, qty + 1); num.textContent = String(qty); });
+    qwrap.append(minus, num, plus);
+    const add = el('button', 'btn btn-primary', 'Add to Cart'); add.type = 'button';
+    const done = el('p', 'hint');
+    add.addEventListener('click', () => {
+      addToCart(p.id, qty);
+      done.textContent = 'Added to your cart. ';
+      const go = el('a', '', 'View cart'); go.href = '/cart.html'; go.style.fontWeight = '700';
+      done.appendChild(go);
+    });
+    buy.append(qwrap, add, done);
+    if (minQ > 1) buy.append(el('p', 'hint', 'Minimum order: ' + minQ));
+  } else if (p.stock_status === 'out_of_stock') {
+    buy.append(el('p', '', 'This product is currently out of stock. Contact us for availability.'));
+  } else {
+    buy.append(el('p', '', 'Price depends on size and requirements. Request a quotation and we will reply with a price.'));
+  }
+  const qa = el('a', 'btn ' + (canBuy ? 'btn-dark' : 'btn-primary'), 'Request Quotation');
+  qa.href = '/quote.html?product=' + encodeURIComponent(p.id);
+  qa.style.marginTop = '.8rem';
+  buy.append(qa);
+  info.append(buy);
+
   const row = el('div', 'btn-row');
-  const q = el('a', 'btn btn-primary', 'Request Quote on WhatsApp');
+  const q = el('a', 'btn btn-light', 'Ask on WhatsApp');
+  q.style.cssText = 'background:#fff;border-color:#c9cfd5;color:#172332';
   q.href = waLink('Hello UTSAV FABRICATION, I want a quotation for: ' + p.name_en + ' (' + p.product_code + ')');
   const c = el('a', 'btn btn-dark', 'Call ' + PHONE_SHOW);
   c.href = 'tel:' + PHONE_TEL;

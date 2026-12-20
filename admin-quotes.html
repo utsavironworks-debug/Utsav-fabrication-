@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Quotations - UTSAV Admin</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/admin.css">
+</head>
+<body>
+  <div id="adminbar"></div>
+  <main class="wrap">
+    <h1>Quotation requests</h1>
+    <p class="muted">Requests from the website quotation form. Open one to see details and drawings.</p>
+    <div class="chips" id="chips"></div>
+    <p id="msg" class="msg" role="status"></p>
+    <div id="list"><p class="muted">Loading...</p></div>
+  </main>
+  <script type="module">
+    import { requireRole, supabase, el, say } from '/admin.js';
+    import { waLinkFor, rupees, shortRef } from '/util.js';
+
+    const STATUSES = ['new', 'reviewing', 'quoted', 'accepted', 'rejected', 'closed'];
+    const label = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+    const me = await requireRole('quotes');
+    if (me) main();
+
+    function main() {
+      const list = document.getElementById('list'), msg = document.getElementById('msg'), chips = document.getElementById('chips');
+      let filter = '';
+
+      function drawChips() {
+        chips.replaceChildren(...['', ...STATUSES].map((s) => {
+          const b = el('button', 'chip' + (s === filter ? ' active' : ''), s ? label(s) : 'All'); b.type = 'button';
+          b.addEventListener('click', () => { filter = s; drawChips(); load(); });
+          return b;
+        }));
+      }
+
+      async function load() {
+        say(msg, '');
+        list.replaceChildren(el('p', 'muted', 'Loading...'));
+        let q = supabase.from('quotes').select('*, products(name_en,product_code)').order('created_at', { ascending: false }).limit(100);
+        if (filter) q = q.eq('status', filter);
+        const { data, error } = await q;
+        if (error) { list.replaceChildren(el('p', 'msg err', 'Could not load quotations.')); return; }
+        if (!data.length) { list.replaceChildren(el('p', 'muted', 'No quotation requests here yet.')); return; }
+        list.replaceChildren(...data.map(card));
+      }
+
+      function card(r) {
+        const d = el('details', 'item');
+        const sum = el('summary');
+        const row = el('div', 'row');
+        const left = el('div');
+        const t = el('strong', '', r.customer_name);
+        t.append(el('span', 'tag ' + (r.status === 'new' ? 'warn' : r.status === 'rejected' ? 'off' : ''), label(r.status)));
+        const what = r.products ? r.products.name_en : 'General request';
+        left.append(t, el('small', '', '#' + shortRef(r.id) + ' | ' + new Date(r.created_at).toLocaleString('en-IN') + ' | ' + what));
+        row.append(left, el('span', 'muted', 'Open'));
+        sum.append(row);
+        d.append(sum);
+
+        const body = el('div', 'body');
+        const kv = el('dl', 'kv');
+        const add = (k, v) => { if (v) { kv.append(el('dt', '', k), el('dd', '', String(v))); } };
+        add('Phone', r.phone); add('Email', r.email);
+        add('Product', r.products ? r.products.name_en + ' (' + r.products.product_code + ')' : null);
+        add('Material', r.material); add('Size', r.dimensions); add('Quantity', r.quantity);
+        add('Delivery to', r.delivery_location); add('Details', r.notes);
+        body.append(kv);
+
+        const actions = el('div', 'actions');
+        const call = el('a', 'btn btn-dark btn-small', 'Call'); call.href = 'tel:' + r.phone;
+        const wa = el('a', 'btn btn-primary btn-small', 'WhatsApp');
+        wa.href = waLinkFor(r.phone, 'Hello ' + r.customer_name + ', this is UTSAV FABRICATION about your quotation request #' + shortRef(r.id) + '.');
+        actions.append(call, wa);
+        if (r.drawing_path) {
+          const view = el('button', 'btn btn-light btn-small', 'View drawing / photo'); view.type = 'button';
+          view.addEventListener('click', async () => {
+            const { data, error } = await supabase.storage.from('drawings').createSignedUrl(r.drawing_path, 120);
+            if (error || !data) return say(m, 'Could not open the file.', 'err');
+            window.open(data.signedUrl, '_blank', 'noopener');
+          });
+          actions.append(view);
+        }
+        body.append(actions);
+
+        body.append(el('h2', '', 'Your response'));
+        const status = document.createElement('select');
+        STATUSES.forEach((s) => { const o = el('option', '', label(s)); o.value = s; status.appendChild(o); });
+        status.value = r.status;
+        const amount = document.createElement('input'); amount.type = 'number'; amount.min = '0'; amount.step = '0.01'; amount.inputMode = 'decimal';
+        amount.value = r.quoted_amount == null ? '' : r.quoted_amount;
+        const notes = document.createElement('textarea'); notes.maxLength = 2000; notes.value = r.admin_notes || '';
+        const lab = (text, node) => [el('label', '', text), node];
+        body.append(...lab('Status', status), ...lab('Quoted amount (Rs)', amount), ...lab('Your private notes', notes));
+        const save = el('button', 'btn btn-primary', 'Save changes'); save.type = 'button'; save.style.marginTop = '1rem';
+        const m = el('p', 'msg');
+        save.addEventListener('click', async () => {
+          let amt = null;
+          if (amount.value.trim() !== '') {
+            amt = parseFloat(amount.value);
+            if (!isFinite(amt) || amt < 0) return say(m, 'Please enter a valid amount.', 'err');
+          }
+          save.disabled = true;
+          const { error } = await supabase.from('quotes')
+            .update({ status: status.value, quoted_amount: amt, admin_notes: notes.value.trim() || null }).eq('id', r.id);
+          save.disabled = false;
+          if (error) return say(m, 'Could not save. Please try again.', 'err');
+          say(m, 'Saved.' + (amt != null ? ' Quoted: ' + rupees(amt) : ''), 'ok');
+        });
+        body.append(save, m);
+        d.append(body);
+        return d;
+      }
+
+      drawChips();
+      load();
+    }
+  </script>
+</body>
+</html>

@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="robots" content="noindex">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Your Cart - UTSAV FABRICATION</title>
+  <meta name="description" content="Your shopping cart at UTSAV FABRICATION.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="logo" href="/index.html" data-slot="company_logo" data-alt="UTSAV FABRICATION">UTSAV <span>FABRICATION</span></a>
+      <button class="menu-btn" id="menuBtn" aria-label="Menu" aria-expanded="false">&#9776;</button>
+      <nav class="nav" id="nav">
+        <a href="/index.html">Home</a>
+        <a href="/about.html">About</a>
+        <a href="/products.html" class="active">Products</a>
+        <a href="/index.html#contact">Contact</a>
+        <a class="cart-link" href="/cart.html">Cart<span class="cart-count"></span></a>
+        <a class="btn btn-primary" href="/quote.html">Get a Quote</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <section class="page-hero"><div class="container"><h1>Your Cart</h1><p>Check your items, then continue to checkout.</p></div></section>
+    <section class="section"><div class="container"><div id="cart"><p class="muted">Loading...</p></div></div></section>
+  </main>
+  <script type="module">
+    import { supabase, configured, publicUrl } from '/db.js';
+    import { getCart, setQty, removeFromCart } from '/cart.js';
+    import { rupees } from '/util.js';
+    const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+    const box = document.getElementById('cart');
+    const orderable = (p) => p.price_type === 'fixed' && p.price != null && p.stock_status !== 'out_of_stock';
+
+    async function draw(notice) {
+      const cart = getCart();
+      if (!cart.length) {
+        const shop = el('a', 'btn btn-primary', 'Browse products'); shop.href = '/products.html';
+        box.replaceChildren(...(notice ? [el('p', 'form-msg err', notice)] : []), el('p', '', 'Your cart is empty.'), el('p'), shop);
+        return;
+      }
+      if (!configured) { box.replaceChildren(el('p', 'form-msg err', 'Website is not connected to the database yet.')); return; }
+      const { data, error } = await supabase.from('products')
+        .select('id,product_code,name_en,price_type,price,stock_status,min_order_qty,product_images(image_path,sort_order)')
+        .in('id', cart.map((i) => i.id));
+      if (error) { box.replaceChildren(el('p', 'form-msg err', 'Could not load your cart. Please try again.')); return; }
+
+      // items that no longer exist or are hidden are removed
+      const missing = cart.filter((i) => !data.some((p) => p.id === i.id));
+      if (missing.length) { missing.forEach((i) => removeFromCart(i.id)); return draw('Some items are no longer available and were removed from your cart.'); }
+
+      const nodes = [];
+      if (notice) nodes.push(el('p', 'form-msg err', notice));
+      let total = 0, canOrder = 0;
+      cart.forEach((item) => {
+        const p = data.find((x) => x.id === item.id);
+        const ok = orderable(p);
+        const minQ = p.min_order_qty || 1;
+        const row = el('div', 'cart-item');
+        const photo = el('div', 'photo');
+        const first = (p.product_images || []).slice().sort((a, b) => a.sort_order - b.sort_order)[0];
+        if (first) { const im = document.createElement('img'); im.src = publicUrl('product-images', first.image_path); im.alt = p.name_en; photo.appendChild(im); }
+        else photo.textContent = 'No photo';
+        const info = el('div');
+        info.append(el('h3', '', p.name_en), el('p', 'muted', p.product_code));
+        if (ok) {
+          info.append(el('p', 'price', rupees(p.price) + ' each'));
+          const q = el('div', 'qty');
+          const minus = el('button', '', '\u2212'); minus.type = 'button'; minus.setAttribute('aria-label', 'Decrease');
+          minus.disabled = item.qty <= minQ;
+          minus.addEventListener('click', () => { setQty(item.id, Math.max(minQ, item.qty - 1)); draw(); });
+          const plus = el('button', '', '+'); plus.type = 'button'; plus.setAttribute('aria-label', 'Increase');
+          plus.addEventListener('click', () => { setQty(item.id, Math.min(9999, item.qty + 1)); draw(); });
+          q.append(minus, el('span', '', String(item.qty)), plus);
+          info.append(q);
+          if (minQ > 1) info.append(el('p', 'hint', 'Minimum order: ' + minQ));
+          info.append(el('p', 'price', 'Subtotal: ' + rupees(p.price * item.qty)));
+          total += p.price * item.qty; canOrder++;
+        } else {
+          info.append(el('p', 'form-msg err', 'This item cannot be ordered online right now. Please request a quotation.'));
+          const qa = el('a', 'btn btn-dark', 'Request quotation'); qa.href = '/quote.html?product=' + encodeURIComponent(p.id);
+          info.append(qa);
+        }
+        const rm = el('button', 'link-btn', 'Remove'); rm.type = 'button';
+        rm.addEventListener('click', () => { removeFromCart(item.id); draw(); });
+        info.append(el('p'), rm);
+        row.append(photo, info);
+        nodes.push(row);
+      });
+
+      const sum = el('div', 'summary');
+      const line = el('div', 'line total'); line.append(el('span', '', 'Total'), el('span', '', rupees(total)));
+      sum.append(line, el('p', 'hint', 'Final price, delivery and availability will be confirmed with you before your order is accepted.'));
+      const go = el('a', 'btn btn-primary', 'Continue to checkout'); go.href = '/checkout.html';
+      if (!canOrder) { go.removeAttribute('href'); go.style.opacity = '.5'; }
+      const more = el('a', 'btn btn-light', 'Add more products'); more.href = '/products.html';
+      more.style.cssText = 'margin-left:.6rem;background:#fff;border-color:#c9cfd5;color:#172332';
+      nodes.push(sum, go, more);
+      box.replaceChildren(...nodes);
+    }
+    draw();
+  </script>
+  <footer class="site-footer">
+    <div class="container">
+      <div class="footer-grid">
+        <div>
+          <h4>UTSAV FABRICATION</h4>
+          <p>Manufacturing Today. Building Tomorrow.</p>
+          <p style="margin-top:.5rem">Metal fabrication workshop in Unava, Unjha, Mehsana, Gujarat.</p>
+        </div>
+        <div>
+          <h4>Quick Links</h4>
+          <p><a href="/index.html">Home</a></p>
+          <p><a href="/about.html">About</a></p>
+          <p><a href="/products.html">Products</a></p>
+        </div>
+        <div>
+          <h4>Contact</h4>
+          <p><a href="tel:+919909217930">+91 99092 17930</a></p>
+          <p><a href="mailto:utsavironworks@gmail.com">utsavironworks@gmail.com</a></p>
+          <p>Azad Chowk, Main Bazar, Unava, Unjha,<br>Mehsana, Gujarat, India</p>
+        </div>
+      </div>
+      <p class="copy">&copy; UTSAV FABRICATION. All rights reserved.</p>
+    </div>
+  </footer>
+  <a class="wa-float" href="https://wa.me/919909217930?text=Hello%20UTSAV%20FABRICATION%2C%20I%20need%20some%20information." aria-label="Chat on WhatsApp">WhatsApp</a>
+  <script src="/script.js"></script>
+  <script type="module" src="/site.js"></script>
+</body>
+</html>

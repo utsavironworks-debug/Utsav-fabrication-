@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Orders - UTSAV Admin</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/admin.css">
+</head>
+<body>
+  <div id="adminbar"></div>
+  <main class="wrap">
+    <h1>Orders</h1>
+    <p class="muted">Order requests from your website. Confirm each one with the customer before accepting it.</p>
+    <div class="chips" id="chips"></div>
+    <p id="msg" class="msg" role="status"></p>
+    <div id="list"><p class="muted">Loading...</p></div>
+  </main>
+  <script type="module">
+    import { requireRole, supabase, el, say } from '/admin.js';
+    import { waLinkFor, rupees, shortRef } from '/util.js';
+
+    const STATUSES = ['pending', 'confirmed', 'processing', 'dispatched', 'delivered', 'cancelled'];
+    const PAYMENTS = ['unpaid', 'paid', 'refunded'];
+    const label = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+    const me = await requireRole('orders');
+    if (me) main();
+
+    function main() {
+      const list = document.getElementById('list'), msg = document.getElementById('msg'), chips = document.getElementById('chips');
+      let filter = '';
+
+      function drawChips() {
+        chips.replaceChildren(...['', ...STATUSES].map((s) => {
+          const b = el('button', 'chip' + (s === filter ? ' active' : ''), s ? label(s) : 'All'); b.type = 'button';
+          b.addEventListener('click', () => { filter = s; drawChips(); load(); });
+          return b;
+        }));
+      }
+
+      function select(options, value) {
+        const s = document.createElement('select');
+        options.forEach((o) => { const op = el('option', '', label(o)); op.value = o; s.appendChild(op); });
+        s.value = value;
+        return s;
+      }
+
+      async function load() {
+        say(msg, '');
+        list.replaceChildren(el('p', 'muted', 'Loading...'));
+        let q = supabase.from('orders').select('*').order('created_at', { ascending: false }).limit(100);
+        if (filter) q = q.eq('status', filter);
+        const { data, error } = await q;
+        if (error) { list.replaceChildren(el('p', 'msg err', 'Could not load orders.')); return; }
+        if (!data.length) { list.replaceChildren(el('p', 'muted', 'No orders here yet.')); return; }
+        list.replaceChildren(...data.map(card));
+      }
+
+      function card(o) {
+        const d = el('details', 'item');
+        const sum = el('summary');
+        const row = el('div', 'row');
+        const left = el('div');
+        const t = el('strong', '', o.customer_name);
+        t.append(el('span', 'tag ' + (o.status === 'pending' ? 'warn' : o.status === 'cancelled' ? 'off' : ''), label(o.status)));
+        left.append(t, el('small', '', '#' + shortRef(o.id) + ' | ' + new Date(o.created_at).toLocaleString('en-IN') + ' | ' + (o.total != null ? rupees(o.total) : '-')));
+        row.append(left, el('span', 'muted', 'Open'));
+        sum.append(row);
+        d.append(sum);
+
+        const body = el('div', 'body');
+        const kv = el('dl', 'kv');
+        const add = (k, v) => { if (v) { kv.append(el('dt', '', k), el('dd', '', v)); } };
+        add('Phone', o.phone); add('Email', o.email);
+        add('Address', o.address + '\n' + o.city + ', ' + o.state + ' - ' + o.pincode);
+        add('Customer notes', o.notes);
+        body.append(kv);
+
+        const calls = el('div', 'actions');
+        const call = el('a', 'btn btn-dark btn-small', 'Call'); call.href = 'tel:' + o.phone;
+        const wa = el('a', 'btn btn-primary btn-small', 'WhatsApp');
+        wa.href = waLinkFor(o.phone, 'Hello ' + o.customer_name + ', this is UTSAV FABRICATION about your order #' + shortRef(o.id) + '.');
+        calls.append(call, wa);
+        body.append(calls);
+
+        const table = el('table', 'items');
+        const head = document.createElement('tr');
+        ['Item', 'Qty', 'Price', 'Amount'].forEach((h) => head.appendChild(el('th', '', h)));
+        table.appendChild(head);
+        let calc = 0;
+        (Array.isArray(o.items) ? o.items : []).forEach((i) => {
+          const tr = document.createElement('tr');
+          const line = Number(i.qty) * Number(i.unit_price);
+          calc += line;
+          [i.name + ' (' + i.code + ')', String(i.qty), rupees(i.unit_price), rupees(line)].forEach((x) => tr.appendChild(el('td', '', x)));
+          table.appendChild(tr);
+        });
+        body.append(el('h2', '', 'Items'), table);
+        body.append(el('p', '', 'Total from items: ' + rupees(calc)));
+        if (o.total == null || Math.abs(calc - Number(o.total)) > 0.01) {
+          body.append(el('p', 'msg err', 'Warning: the submitted total (' + (o.total != null ? rupees(o.total) : 'none') + ') does not match the items. Use the total from items.'));
+        }
+
+        body.append(el('h2', '', 'Update order'));
+        const status = select(STATUSES, o.status);
+        const pay = select(PAYMENTS, o.payment_status);
+        const track = document.createElement('input'); track.type = 'text'; track.maxLength = 300; track.value = o.tracking_info || '';
+        track.placeholder = 'Delivery / vehicle / tracking details';
+        const lab = (text, node) => { const l = el('label', '', text); return [l, node]; };
+        body.append(...lab('Order status', status), ...lab('Payment status (updated by you after you receive money)', pay), ...lab('Delivery information', track));
+        const save = el('button', 'btn btn-primary', 'Save changes'); save.type = 'button'; save.style.marginTop = '1rem';
+        const m = el('p', 'msg');
+        save.addEventListener('click', async () => {
+          save.disabled = true;
+          const { error } = await supabase.from('orders')
+            .update({ status: status.value, payment_status: pay.value, tracking_info: track.value.trim() || null }).eq('id', o.id);
+          save.disabled = false;
+          if (error) return say(m, 'Could not save. Please try again.', 'err');
+          say(m, 'Saved.', 'ok');
+        });
+        body.append(save, m);
+        d.append(body);
+        return d;
+      }
+
+      drawChips();
+      load();
+    }
+  </script>
+</body>
+</html>
