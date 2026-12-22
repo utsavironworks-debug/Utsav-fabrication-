@@ -52,6 +52,12 @@ function card(p) {
   return a;
 }
 
+function showLoading(target) {
+  const p = el('p', 'muted');
+  p.append(el('span', 'spinner'), document.createTextNode(t('Loading products...')));
+  target.replaceChildren(p);
+}
+
 function showProblem(target, text) {
   target.replaceChildren(el('p', 'muted', text));
 }
@@ -84,7 +90,7 @@ async function initList() {
   }
 
   async function render() {
-    showProblem(grid, 'Loading products...');
+    showLoading(grid);
     empty.hidden = true;
     let q = supabase
       .from('products')
@@ -202,7 +208,7 @@ async function initDetail() {
 
   const row = el('div', 'btn-row');
   const q = el('a', 'btn btn-light', 'Ask on WhatsApp');
-  q.style.cssText = 'background:#fff;border-color:#c9cfd5;color:#172332';
+  q.style.cssText = 'background:#fff;border-color:#cfcfcf;color:#0B0B0B';
   q.href = waLink('Hello UTSAV FABRICATION, I want a quotation for: ' + p.name_en + ' (' + p.product_code + ')');
   const c = el('a', 'btn btn-dark', t('Call') + ' ' + PHONE_SHOW);
   c.href = 'tel:' + PHONE_TEL;

@@ -3,6 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0B0B0B">
   <title>Vacancy - UTSAV FABRICATION</title>
   <meta name="description" content="Job vacancy at UTSAV FABRICATION.">
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -13,7 +14,7 @@
 <body>
   <header class="site-header">
     <div class="container header-inner">
-      <a class="logo" href="/index.html" data-slot="company_logo" data-alt="UTSAV FABRICATION">UTSAV <span>FABRICATION</span></a>
+      <a class="logo" href="/index.html"><span class="logo-mark" data-slot="company_logo" data-alt="UTSAV FABRICATION logo"></span><span class="logo-text">UTSAV <span>FABRICATION</span></span></a>
       <button class="menu-btn" id="menuBtn" aria-label="Menu" aria-expanded="false">&#9776;</button>
       <nav class="nav" id="nav">
         <a href="/index.html">Home</a>
@@ -35,7 +36,7 @@
   <main>
     <section class="section"><div class="container">
       <p><a class="back" href="/careers.html">&larr; All vacancies</a></p>
-      <div id="job"><p class="muted">Loading...</p></div>
+      <div id="job"><p class="muted"><span class="spinner"></span>Loading...</p></div>
       <form id="form" class="form-card" novalidate hidden style="margin-top:1.5rem">
         <h2 style="margin-bottom:.2rem">Apply now</h2>
         <div class="form-grid">

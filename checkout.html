@@ -4,6 +4,7 @@
   <meta charset="UTF-8">
   <meta name="robots" content="noindex">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0B0B0B">
   <title>Checkout - UTSAV FABRICATION</title>
   <meta name="description" content="Send your order request to UTSAV FABRICATION.">
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -14,7 +15,7 @@
 <body>
   <header class="site-header">
     <div class="container header-inner">
-      <a class="logo" href="/index.html" data-slot="company_logo" data-alt="UTSAV FABRICATION">UTSAV <span>FABRICATION</span></a>
+      <a class="logo" href="/index.html"><span class="logo-mark" data-slot="company_logo" data-alt="UTSAV FABRICATION logo"></span><span class="logo-text">UTSAV <span>FABRICATION</span></span></a>
       <button class="menu-btn" id="menuBtn" aria-label="Menu" aria-expanded="false">&#9776;</button>
       <nav class="nav" id="nav">
         <a href="/index.html">Home</a>
@@ -36,7 +37,7 @@
   <main>
     <section class="page-hero"><div class="container"><h1>Checkout</h1><p>Send us your order request. We will contact you to confirm it.</p></div></section>
     <section class="section"><div class="container">
-      <div id="summary" class="summary"><p class="muted">Loading your cart...</p></div>
+      <div id="summary" class="summary"><p class="muted"><span class="spinner"></span>Loading your cart...</p></div>
       <form id="form" class="form-card" novalidate hidden>
         <div class="form-grid">
           <div><label for="name">Full name <span class="req">*</span></label><input id="name" type="text" maxlength="120" autocomplete="name"></div>

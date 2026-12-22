@@ -3,6 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0B0B0B">
   <title>Products - UTSAV FABRICATION</title>
   <meta name="description" content="MS doors and gates, GI door frames, MS furniture and custom fabricated products from UTSAV FABRICATION, Unjha, Gujarat.">
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -13,7 +14,7 @@
 <body>
   <header class="site-header">
     <div class="container header-inner">
-      <a class="logo" href="/index.html" data-slot="company_logo" data-alt="UTSAV FABRICATION">UTSAV <span>FABRICATION</span></a>
+      <a class="logo" href="/index.html"><span class="logo-mark" data-slot="company_logo" data-alt="UTSAV FABRICATION logo"></span><span class="logo-text">UTSAV <span>FABRICATION</span></span></a>
       <button class="menu-btn" id="menuBtn" aria-label="Menu" aria-expanded="false">&#9776;</button>
       <nav class="nav" id="nav">
         <a href="/index.html">Home</a>
@@ -43,7 +44,7 @@
           <input id="search" type="search" placeholder="Search products" aria-label="Search products">
         </div>
         <div class="chips" id="chips" aria-label="Product categories"></div>
-        <div class="grid" id="grid"><p class="muted">Loading products...</p></div>
+        <div class="grid" id="grid"><p class="muted"><span class="spinner"></span>Loading products...</p></div>
         <div id="empty" hidden>
           <p>No products found here yet. Tell us what you need and we will help.</p>
           <a class="btn btn-primary" href="https://wa.me/919909217930?text=Hello%20UTSAV%20FABRICATION%2C%20I%20would%20like%20a%20quotation.">Ask on WhatsApp</a>

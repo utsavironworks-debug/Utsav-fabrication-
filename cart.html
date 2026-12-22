@@ -4,6 +4,7 @@
   <meta charset="UTF-8">
   <meta name="robots" content="noindex">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0B0B0B">
   <title>Your Cart - UTSAV FABRICATION</title>
   <meta name="description" content="Your shopping cart at UTSAV FABRICATION.">
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -14,7 +15,7 @@
 <body>
   <header class="site-header">
     <div class="container header-inner">
-      <a class="logo" href="/index.html" data-slot="company_logo" data-alt="UTSAV FABRICATION">UTSAV <span>FABRICATION</span></a>
+      <a class="logo" href="/index.html"><span class="logo-mark" data-slot="company_logo" data-alt="UTSAV FABRICATION logo"></span><span class="logo-text">UTSAV <span>FABRICATION</span></span></a>
       <button class="menu-btn" id="menuBtn" aria-label="Menu" aria-expanded="false">&#9776;</button>
       <nav class="nav" id="nav">
         <a href="/index.html">Home</a>
@@ -35,7 +36,7 @@
 
   <main>
     <section class="page-hero"><div class="container"><h1>Your Cart</h1><p>Check your items, then continue to checkout.</p></div></section>
-    <section class="section"><div class="container"><div id="cart"><p class="muted">Loading...</p></div></div></section>
+    <section class="section"><div class="container"><div id="cart"><p class="muted"><span class="spinner"></span>Loading...</p></div></div></section>
   </main>
   <script type="module">
     import { supabase, configured, publicUrl } from '/db.js';
@@ -109,7 +110,7 @@
       const go = el('a', 'btn btn-primary', 'Continue to checkout'); go.href = '/checkout.html';
       if (!canOrder) { go.removeAttribute('href'); go.style.opacity = '.5'; }
       const more = el('a', 'btn btn-light', 'Add more products'); more.href = '/products.html';
-      more.style.cssText = 'margin-left:.6rem;background:#fff;border-color:#c9cfd5;color:#172332';
+      more.style.cssText = 'margin-left:.6rem;background:#fff;border-color:#cfcfcf;color:#0B0B0B';
       nodes.push(sum, go, more);
       box.replaceChildren(...nodes);
     }

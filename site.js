@@ -2,6 +2,7 @@
 import { supabase, configured, publicUrl } from '/db.js';
 import { ready } from '/i18n.js';
 await ready;
+import('/animations.js').catch(() => { /* animations are optional */ });
 
 async function applySiteImages() {
   const slots = Array.from(document.querySelectorAll('[data-slot]'));
