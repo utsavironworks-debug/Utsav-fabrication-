@@ -8,7 +8,7 @@
   <meta name="description" content="Send your order request to UTSAV FABRICATION.">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=Noto+Sans+Devanagari:wght@400;600;700&family=Noto+Sans+Gujarati:wght@400;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/style.css">
 </head>
 <body>
@@ -22,6 +22,11 @@
         <a href="/products.html" class="active">Products</a>
         <a href="/careers.html">Careers</a>
         <a href="/index.html#contact">Contact</a>
+        <select id="lang-select" class="lang-select" aria-label="Language">
+          <option value="en">English</option>
+          <option value="hi">हिन्दी</option>
+          <option value="gu">ગુજરાતી</option>
+        </select>
         <a class="cart-link" href="/cart.html">Cart<span class="cart-count"></span></a>
         <a class="btn btn-primary" href="/quote.html">Get a Quote</a>
       </nav>
@@ -56,10 +61,12 @@
     import { supabase, configured } from '/db.js';
     import { getCart, clearCart } from '/cart.js';
     import { cleanPhone, isPincode, isEmail, rupees, shortRef, STATES } from '/util.js';
-    const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+    import { t, ready, pick, getLang, dateLocale } from '/i18n.js';
+    await ready;
+    const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = t(text); return e; };
     const $ = (id) => document.getElementById(id);
     const form = $('form'), msg = $('msg');
-    const fail = (t) => { msg.className = 'form-msg err'; msg.textContent = t; };
+    const fail = (m) => { msg.className = 'form-msg err'; msg.textContent = t(m); };
 
     $('state').replaceChildren(...['Select state', ...STATES].map((s, i) => { const o = el('option', '', s); o.value = i ? s : ''; return o; }));
     $('state').value = 'Gujarat';
@@ -69,13 +76,13 @@
       const cart = getCart();
       if (!cart.length) return { empty: true };
       const { data, error } = await supabase.from('products')
-        .select('id,product_code,name_en,price_type,price,stock_status,min_order_qty').in('id', cart.map((i) => i.id));
+        .select('id,product_code,name_en,name_hi,name_gu,price_type,price,stock_status,min_order_qty').in('id', cart.map((i) => i.id));
       if (error) return { problem: 'Could not load your cart. Please try again.' };
       const items = []; let bad = false;
       cart.forEach((c) => {
         const p = data.find((x) => x.id === c.id);
         if (!p || p.price_type !== 'fixed' || p.price == null || p.stock_status === 'out_of_stock' || c.qty < (p.min_order_qty || 1)) { bad = true; return; }
-        items.push({ product_id: p.id, code: p.product_code, name: p.name_en, qty: c.qty, unit_price: Number(p.price), line_total: Number(p.price) * c.qty });
+        items.push({ product_id: p.id, code: p.product_code, name: p.name_en, shown: pick(p, 'name'), qty: c.qty, unit_price: Number(p.price), line_total: Number(p.price) * c.qty });
       });
       return { items, bad, total: items.reduce((s, i) => s + i.line_total, 0) };
     }
@@ -87,7 +94,7 @@
       if (r.empty) { const a = el('a', 'btn btn-primary', 'Browse products'); a.href = '/products.html'; box.replaceChildren(el('p', '', 'Your cart is empty.'), el('p'), a); return; }
       if (r.problem) { box.replaceChildren(el('p', 'form-msg err', r.problem)); return; }
       if (r.bad) { const a = el('a', 'btn btn-primary', 'Go to cart'); a.href = '/cart.html'; box.replaceChildren(el('p', 'form-msg err', 'Some items in your cart cannot be ordered online. Please review your cart.'), el('p'), a); return; }
-      const nodes = r.items.map((i) => { const l = el('div', 'line'); l.append(el('span', '', i.name + ' x ' + i.qty), el('span', '', rupees(i.line_total))); return l; });
+      const nodes = r.items.map((i) => { const l = el('div', 'line'); l.append(el('span', '', i.shown + ' x ' + i.qty), el('span', '', rupees(i.line_total))); return l; });
       const t = el('div', 'line total'); t.append(el('span', '', 'Total'), el('span', '', rupees(r.total)));
       box.replaceChildren(...nodes, t);
       form.hidden = false;
@@ -117,7 +124,7 @@
       const { error } = await supabase.from('orders').insert({
         id, customer_name: v('name'), phone: '+91' + phone, email: v('email') || null,
         address: v('address'), city: v('city'), state: v('state'), pincode: v('pincode'),
-        items: r.items, total: r.total, notes: v('notes') || null
+        items: r.items.map(({ shown, ...rest }) => rest), total: r.total, notes: v('notes') || null
       });                                                   // no .select(): visitors cannot read orders back
       if (error) { $('submit').disabled = false; return fail('Sorry, we could not send your order. Please try again or call us.'); }
       localStorage.setItem('utsav_last_submit', String(Date.now()));

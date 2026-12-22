@@ -8,7 +8,7 @@
   <meta name="description" content="Request a quotation for MS doors and gates, GI door frames, MS furniture and custom fabricated products.">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=Noto+Sans+Devanagari:wght@400;600;700&family=Noto+Sans+Gujarati:wght@400;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/style.css">
 </head>
 <body>
@@ -22,6 +22,11 @@
         <a href="/products.html" class="active">Products</a>
         <a href="/careers.html">Careers</a>
         <a href="/index.html#contact">Contact</a>
+        <select id="lang-select" class="lang-select" aria-label="Language">
+          <option value="en">English</option>
+          <option value="hi">हिन्दी</option>
+          <option value="gu">ગુજરાતી</option>
+        </select>
         <a class="cart-link" href="/cart.html">Cart<span class="cart-count"></span></a>
         <a class="btn btn-primary" href="/quote.html">Get a Quote</a>
       </nav>
@@ -62,23 +67,25 @@
   <script type="module">
     import { supabase, configured } from '/db.js';
     import { cleanPhone, isEmail, safeFileName, shortRef } from '/util.js';
-    const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+    import { t, ready, pick, getLang, dateLocale } from '/i18n.js';
+    await ready;
+    const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = t(text); return e; };
     const $ = (id) => document.getElementById(id);
     const msg = $('msg');
-    const fail = (t) => { msg.className = 'form-msg err'; msg.textContent = t; };
+    const fail = (m) => { msg.className = 'form-msg err'; msg.textContent = t(m); };
     let product = null;
 
     async function init() {
       if (!configured) { fail('Website is not connected to the database yet.'); return; }
       const pid = new URLSearchParams(location.search).get('product');
       if (pid) {
-        const { data } = await supabase.from('products').select('id,product_code,name_en').eq('id', pid).maybeSingle();
-        if (data) { product = data; $('forProduct').textContent = 'Quotation for: ' + data.name_en + ' (' + data.product_code + ')'; $('typeBox').hidden = true; }
+        const { data } = await supabase.from('products').select('id,product_code,name_en,name_hi,name_gu').eq('id', pid).maybeSingle();
+        if (data) { product = data; $('forProduct').textContent = t('Quotation for:') + ' ' + pick(data, 'name') + ' (' + data.product_code + ')'; $('typeBox').hidden = true; }
       }
       if (!product) {
-        const { data: cats } = await supabase.from('categories').select('slug,name_en').order('sort_order');
+        const { data: cats } = await supabase.from('categories').select('slug,name_en,name_hi,name_gu').order('sort_order');
         const opts = [{ name_en: 'Select product type' }, ...(cats || []), { name_en: 'Other' }];
-        $('ptype').replaceChildren(...opts.map((c, i) => { const o = el('option', '', c.name_en); o.value = i ? c.name_en : ''; return o; }));
+        $('ptype').replaceChildren(...opts.map((c, i) => { const o = el('option', '', pick(c, 'name')); o.value = i ? c.name_en : ''; return o; }));
       }
     }
 

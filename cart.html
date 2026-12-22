@@ -8,7 +8,7 @@
   <meta name="description" content="Your shopping cart at UTSAV FABRICATION.">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=Noto+Sans+Devanagari:wght@400;600;700&family=Noto+Sans+Gujarati:wght@400;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/style.css">
 </head>
 <body>
@@ -22,6 +22,11 @@
         <a href="/products.html" class="active">Products</a>
         <a href="/careers.html">Careers</a>
         <a href="/index.html#contact">Contact</a>
+        <select id="lang-select" class="lang-select" aria-label="Language">
+          <option value="en">English</option>
+          <option value="hi">हिन्दी</option>
+          <option value="gu">ગુજરાતી</option>
+        </select>
         <a class="cart-link" href="/cart.html">Cart<span class="cart-count"></span></a>
         <a class="btn btn-primary" href="/quote.html">Get a Quote</a>
       </nav>
@@ -36,7 +41,9 @@
     import { supabase, configured, publicUrl } from '/db.js';
     import { getCart, setQty, removeFromCart } from '/cart.js';
     import { rupees } from '/util.js';
-    const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+    import { t, ready, pick, getLang, dateLocale } from '/i18n.js';
+    await ready;
+    const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = t(text); return e; };
     const box = document.getElementById('cart');
     const orderable = (p) => p.price_type === 'fixed' && p.price != null && p.stock_status !== 'out_of_stock';
 
@@ -49,7 +56,7 @@
       }
       if (!configured) { box.replaceChildren(el('p', 'form-msg err', 'Website is not connected to the database yet.')); return; }
       const { data, error } = await supabase.from('products')
-        .select('id,product_code,name_en,price_type,price,stock_status,min_order_qty,product_images(image_path,sort_order)')
+        .select('id,product_code,name_en,name_hi,name_gu,price_type,price,stock_status,min_order_qty,product_images(image_path,sort_order)')
         .in('id', cart.map((i) => i.id));
       if (error) { box.replaceChildren(el('p', 'form-msg err', 'Could not load your cart. Please try again.')); return; }
 
@@ -67,22 +74,22 @@
         const row = el('div', 'cart-item');
         const photo = el('div', 'photo');
         const first = (p.product_images || []).slice().sort((a, b) => a.sort_order - b.sort_order)[0];
-        if (first) { const im = document.createElement('img'); im.src = publicUrl('product-images', first.image_path); im.alt = p.name_en; photo.appendChild(im); }
-        else photo.textContent = 'No photo';
+        if (first) { const im = document.createElement('img'); im.src = publicUrl('product-images', first.image_path); im.alt = pick(p, 'name'); photo.appendChild(im); }
+        else photo.textContent = t('No photo');
         const info = el('div');
-        info.append(el('h3', '', p.name_en), el('p', 'muted', p.product_code));
+        info.append(el('h3', '', pick(p, 'name')), el('p', 'muted', p.product_code));
         if (ok) {
-          info.append(el('p', 'price', rupees(p.price) + ' each'));
+          info.append(el('p', 'price', rupees(p.price) + ' ' + t('each')));
           const q = el('div', 'qty');
-          const minus = el('button', '', '\u2212'); minus.type = 'button'; minus.setAttribute('aria-label', 'Decrease');
+          const minus = el('button', '', '\u2212'); minus.type = 'button'; minus.setAttribute('aria-label', t('Decrease'));
           minus.disabled = item.qty <= minQ;
           minus.addEventListener('click', () => { setQty(item.id, Math.max(minQ, item.qty - 1)); draw(); });
-          const plus = el('button', '', '+'); plus.type = 'button'; plus.setAttribute('aria-label', 'Increase');
+          const plus = el('button', '', '+'); plus.type = 'button'; plus.setAttribute('aria-label', t('Increase'));
           plus.addEventListener('click', () => { setQty(item.id, Math.min(9999, item.qty + 1)); draw(); });
           q.append(minus, el('span', '', String(item.qty)), plus);
           info.append(q);
-          if (minQ > 1) info.append(el('p', 'hint', 'Minimum order: ' + minQ));
-          info.append(el('p', 'price', 'Subtotal: ' + rupees(p.price * item.qty)));
+          if (minQ > 1) info.append(el('p', 'hint', t('Minimum order:') + ' ' + minQ));
+          info.append(el('p', 'price', t('Subtotal:') + ' ' + rupees(p.price * item.qty)));
           total += p.price * item.qty; canOrder++;
         } else {
           info.append(el('p', 'form-msg err', 'This item cannot be ordered online right now. Please request a quotation.'));

@@ -1,5 +1,7 @@
 // Fills the grey photo boxes on public pages with the photos you uploaded in the admin area.
 import { supabase, configured, publicUrl } from '/db.js';
+import { ready } from '/i18n.js';
+await ready;
 
 async function applySiteImages() {
   const slots = Array.from(document.querySelectorAll('[data-slot]'));

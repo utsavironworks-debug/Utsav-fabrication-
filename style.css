@@ -1,7 +1,7 @@
 :root { --navy:#172332; --steel:#263746; --orange:#E88D36; --grey:#E7E9EB; --white:#fff; }
 * { box-sizing: border-box; margin: 0; padding: 0; }
 html { scroll-behavior: smooth; }
-body { font-family: 'Inter', system-ui, sans-serif; color: var(--navy); line-height: 1.65; background: var(--white); }
+body { font-family: 'Inter', 'Noto Sans Devanagari', 'Noto Sans Gujarati', system-ui, sans-serif; color: var(--navy); line-height: 1.65; background: var(--white); }
 a { color: inherit; text-decoration: none; }
 img { max-width: 100%; display: block; }
 .container { width: min(1180px, 92%); margin-inline: auto; }
@@ -172,3 +172,11 @@ img { max-width: 100%; display: block; }
 .legal h2 { font-size: 1.2rem; margin: 1.6rem 0 .4rem; }
 .legal p, .legal li { max-width: 72ch; margin-bottom: .6rem; }
 .legal ul { padding-left: 1.2rem; }
+
+/* ---- Languages (Step 8) ---- */
+.lang-select { background: var(--steel); color: var(--white); border: 1px solid #3a4d5e; border-radius: 6px; padding: .35rem .5rem; font: inherit; font-size: .9rem; max-width: 9rem; }
+@media (max-width: 899px) { .lang-select { background: var(--navy); } }
+html[lang="hi"] *, html[lang="gu"] * { letter-spacing: 0 !important; }
+html[lang="hi"] body, html[lang="gu"] body { line-height: 1.75; }
+html[lang="hi"] h1, html[lang="hi"] h2, html[lang="hi"] h3, html[lang="gu"] h1, html[lang="gu"] h2, html[lang="gu"] h3 { line-height: 1.35; }
+html[lang="hi"] .eyebrow, html[lang="gu"] .eyebrow { text-transform: none; }

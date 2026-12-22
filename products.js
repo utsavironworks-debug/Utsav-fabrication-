@@ -1,5 +1,7 @@
 import { supabase, configured, publicUrl } from '/db.js';
 import { addToCart } from '/cart.js';
+import { t, ready, pick, getLang, dateLocale } from '/i18n.js';
+await ready;
 
 const WHATSAPP = '919909217930';
 const PHONE_TEL = '+919909217930';
@@ -12,7 +14,7 @@ const waLink = (msg) => 'https://wa.me/' + WHATSAPP + '?text=' + encodeURICompon
 function el(tag, cls, text) {
   const e = document.createElement(tag);
   if (cls) e.className = cls;
-  if (text != null) e.textContent = text;   // textContent keeps database text safe
+  if (text != null) e.textContent = t(text);   // textContent keeps database text safe
   return e;
 }
 
@@ -30,11 +32,11 @@ function photoBox(p, big) {
   if (first) {
     const img = document.createElement('img');
     img.src = imgUrl(first.image_path);
-    img.alt = p.name_en;
+    img.alt = pick(p, 'name');
     img.loading = 'lazy';
     box.appendChild(img);
   } else {
-    box.textContent = 'Photo coming soon';
+    box.textContent = t('Photo coming soon');
   }
   return box;
 }
@@ -43,8 +45,8 @@ function card(p) {
   const a = el('a', 'card');
   a.href = '/product.html?id=' + encodeURIComponent(p.id);
   const body = el('div', 'card-body');
-  body.append(el('h3', '', p.name_en));
-  if (p.description_en) body.append(el('p', '', p.description_en.slice(0, 110)));
+  body.append(el('h3', '', pick(p, 'name')));
+  if (pick(p, 'description')) body.append(el('p', '', pick(p, 'description').slice(0, 110)));
   body.append(el('p', 'price', priceText(p)));
   a.append(photoBox(p), body);
   return a;
@@ -64,12 +66,12 @@ async function initList() {
 
   let category = new URLSearchParams(location.search).get('category') || '';
 
-  const { data: cats } = await supabase.from('categories').select('slug,name_en').order('sort_order');
+  const { data: cats } = await supabase.from('categories').select('slug,name_en,name_hi,name_gu').order('sort_order');
   function drawChips() {
     chips.replaceChildren();
     const all = [{ slug: '', name_en: 'All' }, ...(cats || [])];
     all.forEach((c) => {
-      const b = el('button', 'chip' + (c.slug === category ? ' active' : ''), c.name_en);
+      const b = el('button', 'chip' + (c.slug === category ? ' active' : ''), pick(c, 'name'));
       b.type = 'button';
       b.addEventListener('click', () => {
         category = c.slug;
@@ -86,7 +88,7 @@ async function initList() {
     empty.hidden = true;
     let q = supabase
       .from('products')
-      .select('id,product_code,name_en,description_en,price_type,price,stock_status,product_images(image_path,sort_order)')
+      .select('id,product_code,name_en,name_hi,name_gu,description_en,description_hi,description_gu,price_type,price,stock_status,product_images(image_path,sort_order)')
       .order('created_at', { ascending: false });
     if (category) q = q.eq('category', category);
     const term = search.value.trim();
@@ -117,7 +119,7 @@ async function initDetail() {
     .maybeSingle();
   if (error || !p) { showProblem(box, 'Product not found.'); return; }
 
-  document.title = p.name_en + ' - UTSAV FABRICATION';
+  document.title = pick(p, 'name') + ' - UTSAV FABRICATION';
   const wrap = el('div', 'detail');
 
   // photos
@@ -132,7 +134,7 @@ async function initDetail() {
       t.src = imgUrl(im.image_path);
       t.alt = p.name_en;
       t.addEventListener('click', () => {
-        main.replaceChildren(Object.assign(document.createElement('img'), { src: t.src, alt: p.name_en }));
+        main.replaceChildren(Object.assign(document.createElement('img'), { src: t.src, alt: pick(p, 'name') }));
       });
       thumbs.appendChild(t);
     });
@@ -142,16 +144,16 @@ async function initDetail() {
   // text
   const info = el('div', 'detail-info');
   info.append(el('p', 'eyebrow', p.product_code));
-  info.append(el('h1', '', p.name_en));
+  info.append(el('h1', '', pick(p, 'name')));
   info.append(el('p', 'price big', priceText(p)));
-  if (p.description_en) info.append(el('p', 'lead', p.description_en));
+  if (pick(p, 'description')) info.append(el('p', 'lead', pick(p, 'description')));
 
   const specs = [
     ['Material', p.material],
     ['Dimensions', p.dimensions],
     ['Finishing', p.finishing],
     ['Availability', STOCK[p.stock_status]],
-    ['Minimum order', p.min_order_qty > 1 ? p.min_order_qty + ' pcs' : null],
+    ['Minimum order', p.min_order_qty > 1 ? p.min_order_qty + ' ' + t('pcs') : null],
     ['Customization', p.is_customizable ? 'Available' : null],
   ].filter((r) => r[1]);                     // show only information that really exists
   if (specs.length) {
@@ -170,9 +172,9 @@ async function initDetail() {
   if (canBuy) {
     const minQ = p.min_order_qty || 1;
     const qwrap = el('div', 'qty');
-    const minus = el('button', '', '\u2212'); minus.type = 'button'; minus.setAttribute('aria-label', 'Decrease');
+    const minus = el('button', '', '\u2212'); minus.type = 'button'; minus.setAttribute('aria-label', t('Decrease'));
     const num = el('span', '', String(minQ));
-    const plus = el('button', '', '+'); plus.type = 'button'; plus.setAttribute('aria-label', 'Increase');
+    const plus = el('button', '', '+'); plus.type = 'button'; plus.setAttribute('aria-label', t('Increase'));
     let qty = minQ;
     minus.addEventListener('click', () => { qty = Math.max(minQ, qty - 1); num.textContent = String(qty); });
     plus.addEventListener('click', () => { qty = Math.min(9999, qty + 1); num.textContent = String(qty); });
@@ -181,12 +183,12 @@ async function initDetail() {
     const done = el('p', 'hint');
     add.addEventListener('click', () => {
       addToCart(p.id, qty);
-      done.textContent = 'Added to your cart. ';
+      done.textContent = t('Added to your cart.') + ' ';
       const go = el('a', '', 'View cart'); go.href = '/cart.html'; go.style.fontWeight = '700';
       done.appendChild(go);
     });
     buy.append(qwrap, add, done);
-    if (minQ > 1) buy.append(el('p', 'hint', 'Minimum order: ' + minQ));
+    if (minQ > 1) buy.append(el('p', 'hint', t('Minimum order:') + ' ' + minQ));
   } else if (p.stock_status === 'out_of_stock') {
     buy.append(el('p', '', 'This product is currently out of stock. Contact us for availability.'));
   } else {
@@ -202,7 +204,7 @@ async function initDetail() {
   const q = el('a', 'btn btn-light', 'Ask on WhatsApp');
   q.style.cssText = 'background:#fff;border-color:#c9cfd5;color:#172332';
   q.href = waLink('Hello UTSAV FABRICATION, I want a quotation for: ' + p.name_en + ' (' + p.product_code + ')');
-  const c = el('a', 'btn btn-dark', 'Call ' + PHONE_SHOW);
+  const c = el('a', 'btn btn-dark', t('Call') + ' ' + PHONE_SHOW);
   c.href = 'tel:' + PHONE_TEL;
   row.append(q, c);
   info.append(row);
